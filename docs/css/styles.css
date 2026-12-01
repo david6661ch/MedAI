@@ -556,3 +556,9 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .free-question textarea { background:var(--surface); color:var(--text); border-color:var(--border); resize:vertical; min-height:90px; }
 .free-question textarea::placeholder { color:var(--muted); }
 .free-question .action-button { min-height:44px; }
+
+/* Preparación voluntaria de documentos: ningún archivo sale del navegador. */
+.document-referral { margin:12px 0; overflow-wrap:anywhere; }
+.document-referral .saved-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.document-referral .action-link,.document-referral .small-action { margin:6px 6px 6px 0; min-height:44px; }
+.document-referral [hidden] { display:none !important; }

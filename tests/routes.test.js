@@ -91,3 +91,10 @@ test('Compactación no oscila al cambiar la altura del aviso',async()=>{const js
 test('Consultas propias en todas las secciones e historial voluntario',async()=>{const js=await(await fetch(base+'/js/app.js')).text();assert.match(js,/Haz tu propia pregunta/);assert.match(js,/queue\(field\.value\)/);assert.match(js,/input\.value=redactPersonalData\(draft\)/);assert.match(js,/recordHistory\(localStorage/);assert.match(js,/historyControl/);assert.equal((await fetch(base+'/js/historyStore.js')).status,200);});
 
 test('Favoritos de consultas disponibles en chat e historial',async()=>{const js=await(await fetch(base+'/js/app.js')).text();assert.match(js,/favoriteQueryButton\(\{question,answer:result.text/);assert.match(js,/favoriteQueryButton\(item\)/);assert.match(js,/readQueryFavorites\(localStorage\)/);assert.match(js,/queryFavorites/);});
+
+test('Documentos para consulta permanecen locales y requieren decisión explícita',async()=>{
+ const js=await(await fetch(base+'/js/app.js')).text();
+ assert.match(js,/documentPicker\.multiple=true/);assert.match(js,/documentConsent=consentCheck\.checked/);assert.match(js,/shareLink\.hidden=!\(documentConsent&&referralFiles\.length\)/);
+ assert.match(js,/adjuntar manualmente los archivos originales/);assert.match(js,/clearAudio\(\);clearDocuments\(\)/);
+ assert.doesNotMatch(js,/api\([^)]*referralFiles/);
+});

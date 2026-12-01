@@ -11,6 +11,9 @@ const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const stop=new Set('que cual cuales como cuando donde quien quienes por para porque del las los una uno unos unas con sin sobre entre este esta esto ese esa sus mis tus tiene tienen tengo tener hace hacer puede pueden puedo sirve sirven ayuda ayudan quiero saber informacion informame dime explica explicame enfermedad enfermedades salud medico medica sintomas sintoma tratamiento tratamientos causas causa prevenir prevencion consecuencias tipos diferencia es son se si me te le mi tu su de a y o en el la al un lo no mas muy'.split(' '));
 const words=s=>[...new Set((norm(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=3&&!stop.has(w)).map(w=>w.replace(/(?:ciones)$/,'cion').replace(/(?:es|s)$/,'')))];
 const aliases=[
+    [/\b(alimentacion saludable|dieta saludable|comer sano|alimentacion equilibrada)\b/,'nutricion alimentacion saludable'],
+    [/\b(ejercicio|actividad fisica|sedentarismo|caminar)\b/,'actividad fisica ejercicio'],
+    [/\b(higiene del sueno|dormir mejor|horas de sueno|descanso)\b/,'dormir sueno'],
     [/\b(anatomia|cuerpo humano|sistemas de organos|fisiologia)\b/,'anatomia'],
     [/\b(signos de alarma|senales de alarma|sospecha de cancer)\b/,'cancer sintomas'],
     [/\b(chequeos?|controles? (?:de salud|medicos|preventivos)|revisiones? medicas?|examenes? de rutina|examenes? preventivos?|control medico)\b/,'chequeo medico examenes medicos deteccion salud preventiva'],

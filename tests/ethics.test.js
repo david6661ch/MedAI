@@ -105,3 +105,15 @@ test('Frecuencias de chequeo: ejemplos oficiales colombianos, sin universalizar'
     assert.match(r.text,/25 y 29 años/);assert.match(r.text,/50 a 69 años/);
     assert.ok(r.sources.some(s=>s.url.includes('Cancer-de-cuello-uterino')));
 });
+
+test('Frecuencia preventiva responde primero a intervalos; propósito responde al objetivo',()=>{
+ const frequency=localGuidance('Cada cuánto debo hacerme controles médicos preventivos?'),purpose=localGuidance('Para qué sirven los controles médicos preventivos?');
+ assert.match(frequency.text,/Conviene realizar revisiones/);assert.match(frequency.text,/cada dos años/);assert.match(purpose.text,/detectar problemas antes/);assert.doesNotMatch(purpose.text,/mamografía cada dos años/);assert.notEqual(frequency.text,purpose.text);
+});
+test('Hábitos generales con detalles concretos y referencias',()=>{
+ const activity=localGuidance('Cuántos minutos de ejercicio debo hacer por semana?');
+ assert.match(activity.text,/150 y 300/);assert.match(activity.text,/fortalecimiento muscular/);
+ assert.match(localGuidance('Cómo llevar una alimentación saludable?').text,/legumbres/);
+ assert.match(localGuidance('Cuántas horas debo dormir como adulto?').text,/7 y 9 horas/);
+ assert.match(localGuidance('Cómo mejorar mis hábitos saludables?').text,/400 gramos/);
+});

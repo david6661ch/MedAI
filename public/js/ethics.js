@@ -242,6 +242,13 @@ const factRows = [
 ];
 const facets = Object.fromEntries(factRows.map(([id,topic,facet,heading,name,url,text])=>[id,Object.freeze({id,topic,facet,heading,name,url,text,reviewedAt:'2026-12-01'})]));
 const commonFacts=Object.freeze({
+    habit_activity:source("habit_activity","OMS — Actividad física","https://www.who.int/es/news-room/fact-sheets/detail/physical-activity","Para adultos, la referencia general es realizar entre 150 y 300 minutos semanales de actividad aeróbica moderada, o entre 75 y 150 minutos de actividad vigorosa, o una combinación equivalente. Se recomiendan ejercicios de fortalecimiento muscular al menos dos días a la semana. Caminar a paso rápido es un ejemplo de intensidad moderada. Empieza progresivamente si no realizas actividad habitualmente; adapta el esfuerzo a tus capacidades y condiciones de salud."),
+    habit_movement:source("habit_movement","OMS — Cada movimiento cuenta","https://www.who.int/es/news/item/25-11-2020-every-move-counts-towards-better-health-says-who","Moverse regularmente favorece la salud cardiovascular, metabólica y mental. Reducir los períodos sedentarios y sustituir parte del tiempo sentado por movimiento, incluso ligero, es beneficioso. No es necesario comenzar con sesiones largas: pequeñas cantidades de actividad también cuentan."),
+    habit_food:source("habit_food","OMS — Alimentación saludable","https://www.who.int/es/news-room/fact-sheets/detail/healthy-diet","Una alimentación saludable incluye variedad de verduras, frutas, legumbres, cereales integrales y fuentes de proteína. Como referencias poblacionales, la OMS recomienda al menos 400 gramos diarios de frutas y verduras a partir de los 10 años y menos de 5 gramos diarios de sal en adultos. Limita alimentos con exceso de sal, azúcares libres y grasas no saludables. Estas cantidades no sustituyen un plan nutricional individual."),
+    habit_food_practice:source("habit_food_practice","OMS — Alimentación saludable","https://www.who.int/es/news-room/fact-sheets/detail/healthy-diet","Para llevarlo a la práctica, elige fruta entera en vez de bebidas azucaradas, incluye legumbres y verduras en las comidas, prefiere cereales integrales y compara las etiquetas de productos envasados. La variedad y el equilibrio son más útiles que depender de un único alimento."),
+    habit_sleep_hours:source("habit_sleep_hours","MedlinePlus — Problemas del sueño","https://medlineplus.gov/spanish/sleepdisorders.html","La mayoría de los adultos necesita entre 7 y 9 horas de sueño por noche. La necesidad varía con la edad. Además de la duración, importan la continuidad del sueño, el descanso al despertar y el funcionamiento durante el día."),
+    habit_sleep_practice:source("habit_sleep_practice","MedlinePlus — Dormir bien","https://medlineplus.gov/spanish/healthysleep.html","Mantén horarios regulares para acostarte y levantarte, procura que el dormitorio sea oscuro, silencioso y cómodo, evita cafeína cerca de la noche y realiza actividad física regularmente, evitando ejercicio intenso justo antes de dormir. Si los problemas de sueño persisten o afectan tus actividades, consulta a un profesional."),
+
     anatomy_bones:source("anatomy_bones","MedlinePlus — Anatomía esquelética","https://medlineplus.gov/spanish/ency/esp_imagepages/9065.htm","El esqueleto de un adulto tiene normalmente 206 huesos. Da soporte y forma al cuerpo, protege órganos y permite el movimiento en conjunto con músculos y articulaciones."),
     anatomy_blood:source("anatomy_blood","MedlinePlus — Sangre","https://medlineplus.gov/spanish/blood.html","La sangre está compuesta por plasma (su parte líquida), glóbulos rojos, glóbulos blancos y plaquetas. Los glóbulos rojos transportan oxígeno, los blancos contribuyen a la defensa inmunitaria y las plaquetas intervienen en la coagulación."),
     anatomy_tissues:source("anatomy_tissues","OpenStax — Tipos de tejidos","https://openstax.org/books/anatomy-and-physiology-2e/pages/4-1-types-of-tissues","Hay cuatro categorías principales de tejidos: epitelial, que recubre superficies y participa en secreción y absorción; conectivo, que sostiene y une estructuras; muscular, que genera movimiento mediante contracción; y nervioso, que recibe y transmite señales."),
@@ -327,8 +334,24 @@ export function retrieveEvidence(question){
     const checks=/\b(chequeos?|controles? (?:de salud|medicos?|preventivos?)|revisiones? medicas?|examenes? (?:de rutina|preventivos?|de control)|atencion preventiva|pruebas? de deteccion)\b/.test(q);
     const disease=/\b(cancer|tumor|diabet\w*|hipertension|asma|anemia|hepatitis|vih|colesterol|glucosa|embarazo|fiebre|dolor|sintomas?|vacun\w*)\b/.test(q);
     if(checks&&!disease&&!personalDecision){
-        const frequency=/frecuencia|cada cuanto|periodicidad|edades|segun la edad|por edad/.test(q);
-        return {ids:['checkups_general','checkups_screening','checkups_frequency','checkups_colombia',...(frequency?['checkups_cervical','checkups_breast']:[])],missing:[],topic:'preventive_checks'};
+        const frequency=/frecuencia|cada cuanto|periodicidad|edades|segun la edad|por edad|cada que tiempo/.test(q);
+        const purpose=/para que|por que|beneficio|importancia|objetivo/.test(q);
+        const ids=frequency?['checkups_frequency','checkups_cervical','checkups_breast','checkups_colombia']:purpose?['checkups_general','checkups_screening']:['checkups_general','checkups_screening','checkups_colombia','checkups_frequency'];
+        return {ids,missing:[],topic:'preventive_checks'};
+    }
+    // Respuestas de respaldo concretas solo para hábitos generales, no planes clínicos.
+    if(!personalDecision&&!disease&&!/\b(lesion|cirugia|dieta para|bajar de peso|subir de peso|embaraz|menor de|bebe|ninos?|adolescentes?|adultos mayores|mayores de|contraindic|enfermedad|dolor)\b/.test(q)){
+        const habit=/\b(habitos? saludables?|vida sana|vida saludable|cuidado cotidiano|rutina saludable|estilo de vida saludable)\b/.test(q);
+        const activity=/\b(actividad fisica|ejercicio|sedentarismo|caminar|entrenar)\b/.test(q);
+        const diet=/\b(alimentacion saludable|dieta saludable|comer sano|comer saludable|nutricion|alimentacion equilibrada)\b/.test(q);
+        const sleep=/\b(dormir|sueno|descanso)\b/.test(q);
+        const amount=/\b(cuanto|cuantas|cuantos|frecuencia|minutos|horas|cada cuanto|tiempo)\b/.test(q);
+        const how=/\b(como|consejos|recomendaciones|habitos|mejorar|rutina)\b/.test(q);
+        if((habit&&!activity&&!diet&&!sleep))return {ids:['habit_activity','habit_food','habit_sleep_hours','habit_sleep_practice'],missing:[],topic:'healthy_habits'};
+        if(activity&&!diet&&!sleep&&(amount||how||/beneficios|importante|importancia|sedentarismo/.test(q)))return {ids:amount?['habit_activity','habit_movement']:['habit_movement','habit_activity'],missing:[],topic:'healthy_habits'};
+        if(diet&&!activity&&!sleep&&(how||amount||/que es|beneficios|importante/.test(q)))return {ids:['habit_food','habit_food_practice'],missing:[],topic:'healthy_habits'};
+        if(sleep&&!activity&&!diet&&amount&&/\b(adultos?|horas|dormir)\b/.test(q))return {ids:['habit_sleep_hours','habit_sleep_practice'],missing:[],topic:'healthy_habits'};
+        if(sleep&&!activity&&!diet&&how&&!/\b(insomnio|apnea|ronquidos|estres|ansiedad|depresion|cafeina|turnos)\b/.test(q))return {ids:['habit_sleep_practice','habit_sleep_hours'],missing:[],topic:'healthy_habits'};
     }
     if(/\b(factores? de riesgo|riesgos? para la salud|factores? que aumentan el riesgo)\b/.test(q)&&!disease&&!personalDecision&&!/\b(cardiovascular|infarto|derrame|osteoporosis|trombosis|renal|respiratoria|alzheimer|depresion|obesidad|sedentarismo|tabaco|alcohol)\b/.test(q))return {ids:['risk_general','risk_nonmodifiable'],missing:[],topic:'general_risk'};
     // Preguntas sobre calendarios, antecedentes y vacunación por edades.
@@ -417,6 +440,7 @@ export function localGuidance(question) {
     else if(sources.length){
         const plan=retrieveEvidence(question);
         text=formatEvidence(sources,plan?.missing||[]);
+        if(plan?.topic==='preventive_checks'&&/frecuencia|cada cuanto|periodicidad|segun la edad|por edad|cada que tiempo/.test(normalized(question)))text+='\n\nLos intervalos anteriores son ejemplos de pruebas específicas, no de todos los controles. ¿Te interesa una etapa de vida o un examen concreto?';
         if(plan?.topic==='vaccination_schedule')text+='\n\n¿En qué país quieres consultar el esquema y qué etapa de vida te interesa (infancia, adolescencia o adultez)? Para la demo usa un ejemplo ficticio. No necesito tu fecha de nacimiento, documento, historial médico ni una foto del carné. Esta guía es general; el calendario oficial y el personal de vacunación determinan las dosis correspondientes.';
     }
     else text=NO_INFORMATION+' Consulta a un profesional de salud si necesitas una valoración individual.';

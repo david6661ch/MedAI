@@ -227,6 +227,36 @@ function reviseUI() {
         audioPreview.scrollIntoView({block:'nearest'});
     }
     const audioFile = node('input'); audioFile.type='file'; audioFile.accept='audio/*,.webm,.mp4,.m4a,.mp3,.mpeg,.mpga,.wav,.ogg,.oga,.opus,.flac,.aac,.txt,text/plain'; audioFile.hidden=true;
+    const documentPicker=node('input');documentPicker.type='file';documentPicker.accept='.pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain';documentPicker.multiple=true;documentPicker.hidden=true;
+    // Solo selección local en memoria; no leer, subir, analizar ni persistir documentos.
+    let referralFiles=[],documentConsent=false;
+    const documentPanel=node('section',undefined,'content-panel document-referral');documentPanel.hidden=true;
+    const documentList=node('div',undefined,'saved-items');const documentState=node('p','','muted-copy');
+    const consentLabel=node('label',undefined,'history-control');const consentCheck=node('input');consentCheck.type='checkbox';
+    consentLabel.append(consentCheck,node('span','Deseo preparar los documentos seleccionados para que un profesional verificado pueda revisarlos durante mi consulta.'));
+    const shareLink=node('a','Abrir WhatsApp para coordinar la revisión','action-link contact-whatsapp');shareLink.target='_blank';shareLink.rel='noopener noreferrer';shareLink.hidden=true;
+    const directLink=node('a','Contactar sin documentos','small-action');directLink.href=CONTACT_URL;directLink.target='_blank';directLink.rel='noopener noreferrer';
+    function refreshDocuments(){
+        documentList.replaceChildren();
+        referralFiles.forEach((file,index)=>{const row=node('div',undefined,'saved-row');row.append(node('span','Documento '+(index+1)+' · '+(file.size/1024/1024).toFixed(2)+' MB'),button('Quitar',()=>{referralFiles.splice(index,1);documentConsent=false;refreshDocuments();},'small-action'));documentList.append(row);});
+        consentCheck.checked=documentConsent;consentCheck.disabled=!referralFiles.length;
+        shareLink.hidden=!(documentConsent&&referralFiles.length);
+        // El texto prellenado es genérico: no incluye nombres, documentos, diagnóstico ni consulta.
+        shareLink.href=CONTACT_URL+'?text='+encodeURIComponent('Hola, deseo coordinar una consulta y conocer el canal autorizado para compartir documentos con el profesional.');
+        documentState.textContent=referralFiles.length?referralFiles.length+' documento(s) seleccionados localmente. Ninguno ha sido enviado.':'No hay documentos seleccionados.';
+    }
+    function clearDocuments(){referralFiles=[];documentConsent=false;documentPicker.value='';refreshDocuments();documentPanel.hidden=true;}
+    consentCheck.addEventListener('change',()=>{documentConsent=consentCheck.checked&&referralFiles.length>0;refreshDocuments();});
+    documentPicker.addEventListener('change',()=>{
+        const files=[...documentPicker.files];documentPicker.value='';documentConsent=false;
+        if(!files.length){refreshDocuments();return;}
+        if(files.length>5||files.some(file=>!file.size||file.size>10*1024*1024||!/\\.(pdf|png|jpe?g|webp|txt)$/i.test(file.name))){refreshDocuments();return show('Selecciona hasta 5 archivos PDF, JPG, PNG, WEBP o TXT, de máximo 10 MB cada uno.');}
+        referralFiles=files;documentPanel.hidden=false;refreshDocuments();
+        if(content)content.scrollTop=content.scrollHeight;
+    });
+    function prepareDocuments(){if(busy||recording||starting||recognition)return show('Termina la operación actual antes de seleccionar documentos.');documentPanel.hidden=false;refreshDocuments();documentPicker.click();}
+    documentPanel.append(node('h2','Documentos para consulta profesional'),node('p','¿Quieres que un profesional tenga en cuenta los documentos seleccionados? Esta demo usa solo archivos ficticios. MedAI no asigna médicos ni transmite archivos a la IA o a WhatsApp automáticamente.','section-description'),documentList,documentState,consentLabel,shareLink,directLink,node('p','Verifica la identidad del destinatario y el canal autorizado antes de compartir. En WhatsApp debes adjuntar manualmente los archivos originales si decides hacerlo. No se confirma una cita ni la recepción. Si es una urgencia, no esperes por WhatsApp.','muted-copy'),button('Seleccionar documentos',prepareDocuments,'small-action'),button('Descartar documentos',clearDocuments,'small-action'));
+    content?.append(documentPanel);
     const nativeFile=node('input');nativeFile.type='file';nativeFile.accept='audio/*';nativeFile.setAttribute('capture','user');nativeFile.hidden=true;
     async function transcribe(blob) {
         if (busy || recording || starting || recognition || leaving) return show('Termina primero la operación de audio.');
@@ -261,7 +291,7 @@ function reviseUI() {
     attach.disabled=false; attach.setAttribute('aria-label','Adjuntar audio o archivo de texto');
     attach.title='Adjuntar audio o texto';
     attach.addEventListener('click',()=>audioFile.click());
-    tools.append(audioFile,nativeFile,button('Grabar con dispositivo',()=>{if(!busy&&!recording&&!starting&&!recognition)nativeFile.click();},'small-action'),button('Revisar redacción',()=>{if(input.value.trim())transcript(input.value);else show('Escribe un texto primero.');},'small-action'));
+    tools.append(audioFile,documentPicker,nativeFile,button('Preparar documentos para el profesional',prepareDocuments,'small-action'),button('Grabar con dispositivo',()=>{if(!busy&&!recording&&!starting&&!recognition)nativeFile.click();},'small-action'),button('Revisar redacción',()=>{if(input.value.trim())transcript(input.value);else show('Escribe un texto primero.');},'small-action'));
     const deviceSelect=node('select',undefined,'form-select');deviceSelect.setAttribute('aria-label','Micrófono de entrada');
     const defaultDevice=node('option','Micrófono predeterminado');defaultDevice.value='';deviceSelect.append(defaultDevice);
     async function refreshDevices(){
@@ -373,6 +403,7 @@ function reviseUI() {
     function contactLink(){
         const link=node('a','Contactar por WhatsApp','action-link contact-whatsapp');
         link.href=CONTACT_URL;link.target='_blank';link.rel='noopener noreferrer';
+        link.addEventListener('click',event=>{if(referralFiles.length){event.preventDefault();documentPanel.hidden=false;refreshDocuments();if(content)content.scrollTop=content.scrollHeight;show('Elige si deseas coordinar la consulta con documentos o sin ellos.');}});
         return link;
     }
     let activeFollowup;
@@ -383,7 +414,7 @@ function reviseUI() {
         const referral=metadata.rule==='CONTACTO_PROFESIONAL';
         panel.append(node('p',referral?'¿Cómo prefieres continuar?':'¿Necesitas consultar con un profesional?','followup-title'));
         const choices=node('div',undefined,'followup-actions');
-        choices.append(contactLink());
+        choices.append(contactLink(),button('Preparar documentos para la consulta',prepareDocuments,'small-action followup-button'));
         if(!referral){
             const ask=button('Presento síntomas',()=>{
                 choices.querySelectorAll('button').forEach(b=>b.disabled=true);
@@ -504,7 +535,7 @@ function reviseUI() {
     send.addEventListener('click',submit);
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});
     try{const draft=sessionStorage.getItem('medai:draft');if(draft){sessionStorage.removeItem('medai:draft');input.value=redactPersonalData(draft);input.dispatchEvent(new Event('input'));input.focus();show('Consulta preparada. Puedes editarla y pulsar Enviar.');}}catch{}
-    window.addEventListener('pagehide',()=>{leaving=true;clearAudio();recognition?.abort();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());});
+    window.addEventListener('pagehide',()=>{leaving=true;clearAudio();clearDocuments();recognition?.abort();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());});
     window.addEventListener('pageshow',()=>{leaving=false;});
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording&&recorder?.state==='recording')recorder.stop();});
 }

@@ -13,7 +13,7 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
     const route=routeFactory(models);
     const abstain=()=>({...fallback,text:NO_INFORMATION+' Consulta a un profesional de salud si necesitas valoración individual.',sources:[],sourceNotice:sourceNotice([]),disclosure:'Los agentes no encontraron evidencia suficiente para esta consulta. '+DISCLOSURE,generatedBy:'rules',agentStatus:'INSUFFICIENT_EVIDENCE'});
     const plan=retrieveEvidence(clean);
-    if(['fever','fever_yellow','vaccination_schedule','anatomy','preventive_checks','general_risk','cancer_warning'].includes(plan?.topic))return fallback;
+    if(['fever','fever_yellow','vaccination_schedule','anatomy','preventive_checks','general_risk','cancer_warning','healthy_habits'].includes(plan?.topic))return fallback;
     if(plan&&plan.ids.length===0&&plan.missing.includes('valoración individual'))return fallback;
     // Recuperar solo documentos públicos; conservar consentimiento del proveedor.
     // Buscar documentación también cuando el catálogo reconoce un tema general:
@@ -30,7 +30,7 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
                     if(sources.length===used.length)return {...fallback,text:draft.answer+'\n\nInformación general; no constituye una valoración individual.',sources,sourceNotice:sourceNotice(sources),disclosure:'Respuesta generada y contrastada mediante IA a partir del catálogo oficial de MedlinePlus. La verificación automática no sustituye revisión médica. '+DISCLOSURE,generatedBy:'agents',agentStatus:'OK',models:[{agent:'Redacción fundamentada',provider:draft.provider,model:draft.model},{agent:'Verificación',provider:verified.provider,model:verified.model}]};
                 }
             }
-            if(draft?.abstain)return abstain();
+            if(draft?.abstain)return plan?.ids.length&&fallback.sources.length?{...fallback,agentStatus:'INSUFFICIENT_EVIDENCE',disclosure:'Se ofrece la parte respaldada por el catálogo local; no se encontró evidencia adicional suficiente. '+DISCLOSURE}:abstain();
             // Distinguir indisponibilidad del proveedor de falta real de evidencia.
             if(!draft||!draft.abstain){
                 const code=route.failureCode?.()||'PROVIDER_FORMAT';
