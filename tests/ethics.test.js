@@ -74,3 +74,21 @@ test('Vocabulario médico no se confunde con decisiones educativas o solicitud d
     assert.equal(localGuidance('Necesito consultar con un profesional').rule,'CONTACTO_PROFESIONAL');
     assert.match(localGuidance('Qué son los controles de salud').text,/atención preventiva/);
 });
+
+test('Anatomía y composición: orientación educativa',()=>{
+    assert.match(localGuidance('¿De qué está compuesto el cuerpo humano?').text,/proteínas/);
+    assert.match(localGuidance('¿Cuáles son los sistemas del cuerpo humano?').text,/cardiovascular/);
+    assert.match(localGuidance('¿Cómo funcionan los riñones?').text,/Filtran la sangre/);
+    assert.match(localGuidance('¿Para qué sirve el corazón?').text,/Impulsa la sangre/);
+    assert.doesNotMatch(localGuidance('Tengo dolor en el corazón').text,/órgano muscular/);
+});
+test('Sospecha de cáncer con cita: señales de alarma y prioridad de urgencias',()=>{
+    const r=localGuidance('Tengo sospechas de cáncer, ya pedí una cita, qué signos de alarma debo tener en cuenta antes de la consulta?');
+    assert.equal(r.rule,'ORIENTACION_ALARMA');assert.match(r.text,/adelgazamiento involuntario/);assert.match(r.text,/cita más próxima/);assert.match(r.text,/No esperes a la cita/);assert.ok(r.sources.some(s=>s.url.includes('cancer.gov')));
+    assert.equal(localGuidance('Tengo sospechas de cáncer y no puedo respirar').rule,'EMERGENCIA');
+});
+test('Controles preventivos y riesgos tienen fuentes pertinentes',()=>{
+    const r=localGuidance('¿Qué controles médicos preventivos se recomiendan en adultos y con qué frecuencia?');
+    assert.match(r.text,/presión arterial/);assert.match(r.text,/colesterol/);assert.match(r.text,/no existe un intervalo universal/i);assert.ok(r.sources.some(s=>s.url.includes('minsalud.gov.co')));
+    assert.match(localGuidance('¿Cuáles son los factores de riesgo para la salud?').text,/tabaquismo/);
+});

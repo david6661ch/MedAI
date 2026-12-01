@@ -96,6 +96,13 @@ test('Se permite una respuesta educativa parcial respaldada sin recomendar decis
 
 test('Consulta libre de prevención busca evidencia dinámica aunque haya un fragmento general',async()=>{
     const records=[{id:'nlm_201',name:'MedlinePlus — Chequeos médicos',url:'https://medlineplus.gov/spanish/healthcheckup.html',text:'Los chequeos pueden incluir pruebas de detección según la edad y los factores de riesgo.'}];let calls=0;
-    const r=await agentGuidance('Qué chequeos de salud se suelen realizar en adultos',consent,{env,knowledge:async()=>records,routeFactory:()=>async()=>++calls===1?{value:{answer:'Los chequeos pueden incluir pruebas de detección adaptadas a la edad y los factores de riesgo [1].',ids:['nlm_201']},model:'qwen',provider:'Groq'}:{value:{approved:true},model:'qwen',provider:'Groq'}});
+    const r=await agentGuidance('Qué chequeos de salud se suelen realizar para detectar diabetes',consent,{env,knowledge:async()=>records,routeFactory:()=>async()=>++calls===1?{value:{answer:'Los chequeos pueden incluir pruebas de detección adaptadas a la edad y los factores de riesgo [1].',ids:['nlm_201']},model:'qwen',provider:'Groq'}:{value:{approved:true},model:'qwen',provider:'Groq'}});
     assert.equal(r.generatedBy,'agents');assert.equal(r.sources[0].id,'nlm_201');assert.equal(calls,2);
+});
+
+test('Anatomía, chequeos generales y alarmas conservan fuentes específicas sin modelo',async()=>{
+    for(const q of ['Tengo sospechas de cáncer, ya pedí una cita, qué signos de alarma debo tener en cuenta antes de la consulta?', 'De qué está compuesto el cuerpo humano?', 'Qué controles médicos preventivos se recomiendan en adultos?','Cuáles son los factores de riesgo para la salud?']){
+        const r=await agentGuidance(q,consent,{env,knowledge:()=>{throw Error('no debe recuperar fuentes ajenas');},routeFactory:()=>()=>{throw Error('no debe llamar');}});
+        assert.ok(r.sources.length>=2);assert.doesNotMatch(r.text,/No tengo esa información/);
+    }
 });

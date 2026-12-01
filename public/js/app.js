@@ -1,5 +1,5 @@
 import { API_BASE } from './api-config.js';
-import { historyPreferences, setHistoryPreference, readHistory, recordHistory } from './historyStore.js';
+import { historyPreferences, setHistoryPreference, readHistory, recordHistory, readQueryFavorites, saveQueryFavorite, removeQueryFavorite } from './historyStore.js';
 import { prepareAudio, audioMime, audioExtension, sniffAudio, recorderFormats, fetchWithTimeout } from './audio.js';
 import { redactPersonalData, localGuidance, safeRevision, POLICY_VERSION, sourceNotice, DISCLOSURE, CONTACT_URL, retrieveEvidence } from './ethics.js';
 
@@ -126,6 +126,16 @@ function download(text, filename) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     const a = node('a'); a.href = url; a.download = filename; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function favoriteQueryButton(item){
+    const control=button('Guardar consulta en Favoritos',()=>{
+        if(!confirm('¿Guardar esta pregunta y respuesta ficticia en este navegador? Puede contener datos sensibles. Puedes eliminarla desde Favoritos; no se sincroniza entre dispositivos.'))return;
+        const result=saveQueryFavorite(localStorage,{...item,id:id(),date:item.date||new Date().toISOString()});
+        if(result==='error')return show('No se pudo guardar la consulta.');
+        control.textContent='Consulta guardada en Favoritos';control.disabled=true;
+        show(result==='exists'?'La consulta ya estaba en Favoritos.':'Consulta guardada en Favoritos.');
+    },'small-action');
+    return control;
 }
 function addFavorite(item) {
     // Solo se guardan temas públicos, no síntomas ni conversaciones.
@@ -485,6 +495,7 @@ function reviseUI() {
         if(result.generatedBy==='agents')show('');else if(agentMessages[result.agentStatus])show(agentMessages[result.agentStatus]+' Se presenta orientación de respaldo.');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
         const answer=bubble('MedAI',result.text,result);
         if(!result.domains.some(d=>d!=='salud'))appendFollowup(answer,result,question);
+        answer.append(favoriteQueryButton({question,answer:result.text,disclosure:result.disclosure,sources:result.sources}));
         const saved=recordHistory(localStorage,{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure,generatedBy:result.generatedBy});
         if(saved==='error')show('No se pudo guardar el historial.');
         if(saved==='saved')answer.append(node('p','Guardado en Historial.','muted-copy history-saved'));
@@ -553,16 +564,22 @@ function sections(){
         const control=historyControl(()=>render());section.append(control.wrap,button('Borrar historial',()=>{if(confirm('¿Eliminar todas las consultas guardadas en este navegador? No se borrarán tus favoritos.')){if(save('history',[])){render();show('Historial eliminado.');}else show('No se pudo borrar el historial.');}},'small-action'),output);
         function render(){output.replaceChildren();const q=v('buscar').toLocaleLowerCase('es');
             for(const item of readHistory(localStorage).filter(x=>(x.question+' '+x.answer).toLocaleLowerCase('es').includes(q))){
-                const card=node('details',undefined,'saved-row');card.append(node('summary',item.question.slice(0,120)),node('p',item.date?new Date(item.date).toLocaleString('es-CO'):'Fecha no registrada','muted-copy'),node('p',item.question),node('p',item.answer),node('p',item.disclosure||'Respuesta anterior: no se verificaron sus fuentes.','muted-copy'),node('p','Regla: '+(item.rule||'no registrada')+' · '+sourceNotice(Array.isArray(item.sources)?item.sources:[]),'muted-copy'),button('Copiar respuesta',()=>copy(item.answer+'\n\n'+(item.disclosure||'Respuesta anterior sin fuentes verificadas.')+'\n'+sourceNotice(Array.isArray(item.sources)?item.sources:[])),'small-action'),button('Eliminar',()=>{if(save('history',list('history').filter(x=>x.id!==item.id)))render();},'small-action'));output.append(card);
+                const card=node('details',undefined,'saved-row');card.append(node('summary',item.question.slice(0,120)),node('p',item.date?new Date(item.date).toLocaleString('es-CO'):'Fecha no registrada','muted-copy'),node('p',item.question),node('p',item.answer),node('p',item.disclosure||'Respuesta anterior: no se verificaron sus fuentes.','muted-copy'),node('p','Regla: '+(item.rule||'no registrada')+' · '+sourceNotice(Array.isArray(item.sources)?item.sources:[]),'muted-copy'),button('Copiar respuesta',()=>copy(item.answer+'\n\n'+(item.disclosure||'Respuesta anterior sin fuentes verificadas.')+'\n'+sourceNotice(Array.isArray(item.sources)?item.sources:[])),'small-action'),favoriteQueryButton(item),button('Eliminar',()=>{if(save('history',list('history').filter(x=>x.id!==item.id)))render();},'small-action'));output.append(card);
             }if(!output.children.length)output.append(node('p',q?'No hay conversaciones que coincidan.':prefs().history?'Todavía no hay consultas guardadas. Envía una pregunta desde Chat.':'El historial está desactivado. Actívalo arriba para guardar las próximas consultas.','muted-copy'));}
         $('buscar').addEventListener('input',render);window.addEventListener('pageshow',render);render();
     }
     if(document.querySelector('h1')?.textContent==='Favoritos'){
-        const section=document.querySelector('.content-panel');section.querySelector('.empty-state')?.remove();section.querySelector('.section-description').textContent='Temas guardados en este navegador.';
+        const section=document.querySelector('.content-panel');section.querySelector('.empty-state')?.remove();section.querySelector('.section-description').textContent='Temas y consultas guardados voluntariamente en este navegador. Las consultas pueden contener información sensible.';
         const output=node('div',undefined,'saved-items');section.append(output);
         function render(){output.replaceChildren();for(const item of list('favorites')){
             const row=node('div',undefined,'saved-row');row.append(node('strong',item.title),button('Consultar',()=>queue('Quiero información general sobre '+item.title+'.'),'small-action'),button('Eliminar',()=>{if(save('favorites',list('favorites').filter(x=>x.title!==item.title||x.page!==item.page)))render();},'small-action'));output.append(row);
-        }if(!output.children.length)output.append(node('p','Aún no tienes favoritos.','muted-copy'));}render();
+        }
+            for(const item of readQueryFavorites(localStorage)){
+                const detail=node('details',undefined,'saved-row');detail.append(node('summary','Consulta: '+item.question.slice(0,120)),node('p',item.question),node('p',item.answer),node('p',item.disclosure||'Respuesta anterior: verifica las fuentes.','muted-copy'));
+                for(const source of Array.isArray(item.sources)?item.sources:[]){if(!source||typeof source.url!=='string'||!source.url.startsWith('https://'))continue;const link=node('a',source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';detail.append(link,node('br'));}
+                detail.append(button('Volver a consultar',()=>queue(item.question),'small-action'),button('Eliminar consulta',()=>{if(removeQueryFavorite(localStorage,item.id))render();else show('No se pudo eliminar la consulta.');},'small-action'));output.append(detail);
+            }
+            if(!output.children.length)output.append(node('p','Aún no tienes favoritos.','muted-copy'));}render();
     }
     if($('tema')){
         const heading=document.querySelector('.page-heading p');if(heading)heading.textContent='Personaliza la apariencia y decide qué información se guarda localmente.';
@@ -574,7 +591,7 @@ function sections(){
         action.addEventListener('click',()=>{if(opt.value==='Activadas'&&!prefs().history&&!confirm('El historial puede contener datos sensibles y quedará en este dispositivo. ¿Activar?')){opt.value='Desactivadas';return;}if(save('prefs',{...prefs(),theme:v('tema'),history:opt.value==='Activadas',historyChoice:true})){applyTheme();show('Preferencias guardadas.');}else show('No se pudo guardar.');});
         const privacy=s.nextElementSibling;privacy.querySelector('.section-description').textContent='No hay cuentas. Las preferencias, favoritos y objetivos son locales; el historial solo se guarda si lo activas.';
         privacy.querySelector('.muted-copy').textContent='Borra los datos locales si compartes este dispositivo. Los servicios API externos pueden aplicar sus propias políticas.';
-        privacy.append(button('Borrar datos locales',()=>{if(confirm('¿Borrar historial, favoritos, objetivos y preferencias de MedAI?')){try{for(const key of ['prefs','history','goals','favorites'])localStorage.removeItem('medai:'+key);sessionStorage.removeItem('medai:draft');location.reload();}catch{show('No se pudieron borrar los datos.');}}}));
+        privacy.append(button('Borrar datos locales',()=>{if(confirm('¿Borrar historial, favoritos (temas y consultas), objetivos y preferencias de MedAI?')){try{for(const key of ['prefs','history','goals','favorites','queryFavorites'])localStorage.removeItem('medai:'+key);sessionStorage.removeItem('medai:draft');location.reload();}catch{show('No se pudieron borrar los datos.');}}}));
     }
     if(document.querySelector('h1')?.textContent==='Ayuda'){
         const items=document.querySelectorAll('.faq-list details p');

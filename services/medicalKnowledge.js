@@ -11,7 +11,9 @@ const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const stop=new Set('que cual cuales como cuando donde quien quienes por para porque del las los una uno unos unas con sin sobre entre este esta esto ese esa sus mis tus tiene tienen tengo tener hace hacer puede pueden puedo sirve sirven ayuda ayudan quiero saber informacion informame dime explica explicame enfermedad enfermedades salud medico medica sintomas sintoma tratamiento tratamientos causas causa prevenir prevencion consecuencias tipos diferencia es son se si me te le mi tu su de a y o en el la al un lo no mas muy'.split(' '));
 const words=s=>[...new Set((norm(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=3&&!stop.has(w)).map(w=>w.replace(/(?:ciones)$/,'cion').replace(/(?:es|s)$/,'')))];
 const aliases=[
-    [/\b(chequeos?|controles? de salud|revisiones? medicas?|examenes? de rutina|examenes? preventivos?|control medico)\b/,'chequeos medicos examenes de deteccion salud preventiva'],
+    [/\b(anatomia|cuerpo humano|sistemas de organos|fisiologia)\b/,'anatomia'],
+    [/\b(signos de alarma|senales de alarma|sospecha de cancer)\b/,'cancer sintomas'],
+    [/\b(chequeos?|controles? (?:de salud|medicos|preventivos)|revisiones? medicas?|examenes? de rutina|examenes? preventivos?|control medico)\b/,'chequeo medico examenes medicos deteccion salud preventiva'],
     [/\b(factores? de riesgo|como evitar enfermar|como cuidarme)\b/,'prevencion deteccion salud'],
     [/\b(cuidado cotidiano|rutinas? saludables?|habitos? saludables?|vida sana)\b/,'vida saludable nutricion actividad fisica'],
     [/\b(bienestar emocional|estres|nervios)\b/,'estres salud mental'],
@@ -51,8 +53,10 @@ export function rankHealthTopics(question,records,max=4){
         const bodyHits=specific.filter(w=>bodyTerms.includes(w)).length;
         // El título y los sinónimos pesan más que el texto. Para encontrar por
         // contenido se requieren al menos dos términos específicos coincidentes.
-        const score=(exact?16:0)+titleHits*7+aliasHits*3+(bodyHits>=2?bodyHits*1.5:0);
-        return {r,score,relevant:exact||titleHits>0||aliasHits>=1||bodyHits>=2};
+        const preventive=/\b(chequeos?|controles? (?:de salud|medicos|preventivos)|revisiones? medicas?|examenes? (?:de rutina|preventivos))\b/.test(q);
+        const directPreventive=preventive&&/chequeo|examenes medicos|deteccion|prevencion|preventiv/.test(norm(r.title));
+        const score=(exact?16:0)+titleHits*7+aliasHits*3+(bodyHits>=2?bodyHits*1.5:0)+(directPreventive?20:0);
+        return {r,score,relevant:directPreventive||exact||titleHits>0||aliasHits>=1||bodyHits>=2};
     }).filter(x=>x.relevant).sort((a,b)=>b.score-a.score);
     if(!ranked.length)return [];
     return ranked.filter(x=>x.score>=Math.max(3,ranked[0].score*.35)).slice(0,max).map(x=>x.r);

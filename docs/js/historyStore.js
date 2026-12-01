@@ -24,3 +24,20 @@ export function recordHistory(storage,item){
         return 'saved';
     }catch{return 'error';}
 }
+
+export function readQueryFavorites(storage){
+    try{const v=JSON.parse(storage.getItem('medai:queryFavorites')||'[]');return Array.isArray(v)?v.filter(x=>x&&typeof x.question==='string'&&typeof x.answer==='string'):[];}catch{return [];}
+}
+export function saveQueryFavorite(storage,item){
+    try{
+        const question=redactPersonalData(item.question).trim(),answer=redactPersonalData(item.answer).trim();
+        if(!question||!answer)return 'error';
+        const entries=readQueryFavorites(storage);
+        if(entries.some(x=>x.question===question&&x.answer===answer))return 'exists';
+        const entry={id:item.id,question,answer,date:item.date,disclosure:redactPersonalData(item.disclosure),sources:Array.isArray(item.sources)?item.sources.filter(s=>s&&typeof s.name==='string'&&typeof s.url==='string'&&/^https:\/\//i.test(s.url)).map(({id,name,url})=>({id,name,url})):[]};
+        storage.setItem('medai:queryFavorites',JSON.stringify([entry,...entries].slice(0,100)));return 'saved';
+    }catch{return 'error';}
+}
+export function removeQueryFavorite(storage,id){
+    try{storage.setItem('medai:queryFavorites',JSON.stringify(readQueryFavorites(storage).filter(x=>x.id!==id)));return true;}catch{return false;}
+}
