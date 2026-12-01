@@ -13,6 +13,7 @@ const assets = new Map([
     ['/js/app.js', 'text/javascript; charset=utf-8'],
     ['/js/audio.js', 'text/javascript; charset=utf-8'],
     ['/js/ethics.js', 'text/javascript; charset=utf-8'],
+    ['/js/historyStore.js', 'text/javascript; charset=utf-8'],
     ['/js/api-config.js', 'text/javascript; charset=utf-8']
 ]);
 
