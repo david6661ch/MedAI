@@ -84,3 +84,6 @@ test('Recursos interactivos y API sin configuración', async () => {
 });
 
 test('Chat con compositor fijo y advertencia compactable',async()=>{const css=await(await fetch(base+'/css/styles.css')).text();const js=await(await fetch(base+'/js/composer.js')).text();assert.match(css,/\.chat-panel > \.main-content\s*\{[\s\S]*?overflow-y: auto/);assert.match(css,/\.notice-compact/);assert.match(js,/visualViewport/);assert.match(js,/aria-expanded/);});
+
+test('Contacto seguro y seguimiento accesibles desde el chat',async()=>{const js=await(await fetch(base+'/js/app.js')).text();const ethics=await(await fetch(base+'/js/ethics.js')).text();assert.match(ethics,/https:\/\/wa\.me\/573013264211/);assert.match(js,/appendFollowup/);assert.match(js,/Explorar secciones de MedAI/);assert.match(js,/noopener noreferrer/);assert.match(js,/\['EMERGENCIA','CONTACTO_PROFESIONAL'\]/);});
+test('Compactación no oscila al cambiar la altura del aviso',async()=>{const js=await(await fetch(base+'/js/composer.js')).text();assert.match(js,/!userChoice&&!compact&&content\.scrollTop>32/);assert.doesNotMatch(js,/visualViewport\?\.addEventListener\('scroll'/);assert.doesNotMatch(js,/window\.scrollY/);const css=await(await fetch(base+'/css/styles.css')).text();assert.match(css,/grid-template-rows:minmax\(0,1fr\) auto/);});

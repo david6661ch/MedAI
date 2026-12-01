@@ -521,3 +521,29 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
     .chat-panel .app-status { max-height: 34px; }
     .chat-panel .message-input { min-height: 40px; max-height: 64px; }
 }
+
+/* 14. Estabilidad del chat: un único scroll, sin realimentar el tamaño del aviso. */
+.chat-panel { display:grid; grid-template-rows:minmax(0,1fr) auto; align-items:stretch; justify-content:stretch; }
+.chat-panel > .main-content { width:100%; height:100%; min-height:0; overflow-anchor:none; scroll-behavior:auto; }
+.chat-panel .composer-area { position:relative; bottom:auto; min-width:0; max-width:1440px; align-self:end; }
+.chat-panel .quick-card { transition:border-color .18s,background-color .18s; }
+.chat-panel .quick-card:hover { transform:none; }
+.chat-panel.has-conversation .welcome,.chat-panel.has-conversation .shortcuts { display:none; }
+.chat-panel.has-conversation .chat-log { margin-top:0; }
+.chat-panel .assistant-message { min-width:0; }
+.chat-followup { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+.followup-title { font-weight:600; }
+.followup-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+.followup-actions .action-link,.followup-actions .small-action { margin:0; min-height:44px; display:inline-flex; align-items:center; text-decoration:none; text-align:left; max-width:100%; overflow-wrap:anywhere; }
+.contact-whatsapp { background:#174b3a; border-color:#3b9472; color:#f0fff8; font-weight:600; }
+.contact-whatsapp:hover { background:#235e49; color:#fff; }
+.followup-privacy { font-size:12px; }
+.followup-navigation,.answer-details { margin-top:10px; }
+.followup-navigation summary,.answer-details summary { cursor:pointer; color:var(--accent); font-size:14px; padding:8px 0; }
+.answer-details p { font-size:13px; }
+[data-medai-theme="light"] .contact-whatsapp { background:#e2f5eb; color:#174b3a; border-color:#3b9472; }
+@media(max-width:575.98px){
+    .followup-actions .action-link,.followup-actions .small-action { flex:1 1 130px; }
+    .chat-panel .assistant-message { padding:12px; }
+    .chat-panel .notice-toggle { min-height:32px; }
+}

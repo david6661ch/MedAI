@@ -61,3 +61,5 @@ test('Los agentes no pueden sustituir la definición de hipertensión por un fra
     const r=await agentGuidance('¿Qué es la hipertensión?',consent,{env,routeFactory});
     assert.equal(r.generatedBy,'agents');assert.match(r.text,/^La hipertensión arterial es una afección/);assert.match(r.text,/infarto/);assert.match(r.text,/\[1\]/);
 });
+
+test('Contacto profesional no se envía a un proveedor',async()=>{const r=await agentGuidance('Necesito consultar con un profesional',consent,{env,routeFactory:()=>{throw Error('no debe enviar');}});assert.equal(r.rule,'CONTACTO_PROFESIONAL');assert.equal(r.generatedBy,'rules');});

@@ -27,31 +27,49 @@ if(input){
         const brief=document.createElement('span');brief.className='notice-brief';brief.textContent='No sustituye la atención médica.';
         description.id='aviso-medico-detalle';toggle.setAttribute('aria-controls',description.id);
         notice.querySelector('span')?.append(brief,toggle);
-        let expanded=false,compact=false;
-        function renderNotice(){
-            const small=(content.scrollTop>72||window.scrollY>72||(window.visualViewport?.height||window.innerHeight)<480);
-            if(!small)expanded=false;
-            compact=small&&!expanded;
+        // Compactar una vez al desplazarse. Cambiar el tamaño del aviso modifica
+        // el scroll disponible; no volver a expandirlo automáticamente por ese cambio.
+        let compact=false,userChoice=false;
+        function setCompact(value){
+            if(value===compact&&toggle.hasAttribute('aria-expanded'))return;
+            compact=value;
             notice.classList.toggle('notice-compact',compact);
-            description.hidden=compact;brief.hidden=!compact;toggle.hidden=!small;
+            description.hidden=compact;brief.hidden=!compact;toggle.hidden=false;
             toggle.textContent=compact?'Ver aviso completo':'Reducir aviso';
             toggle.setAttribute('aria-expanded',String(!compact));
         }
-        toggle.addEventListener('click',()=>{expanded=compact;renderNotice();});
+        setCompact(window.innerHeight<480);
+        toggle.addEventListener('click',()=>{userChoice=true;setCompact(!compact);});
+        content.addEventListener('scroll',()=>{
+            if(!userChoice&&!compact&&content.scrollTop>32)setCompact(true);
+        },{passive:true});
         const sidebar=shell.querySelector('.sidebar'),brand=sidebar?.querySelector('.brand');
         if(brand){
             const navButton=document.createElement('button');navButton.type='button';navButton.className='mobile-nav-toggle';
             navButton.textContent='Menú';navButton.setAttribute('aria-expanded','false');brand.append(navButton);
             navButton.addEventListener('click',()=>{const open=shell.classList.toggle('mobile-nav-open');navButton.setAttribute('aria-expanded',String(open));});
         }
-        let frame=0;
+        // CSS dvh gestiona el viewport habitual. Solo actualizar una altura JS
+        // cuando un teclado táctil reduce visualViewport; nunca durante scroll.
+        let frame=0,lastHeight='';
         function schedule(){
             if(frame)return;
-            frame=requestAnimationFrame(()=>{frame=0;const height=window.visualViewport?.height||window.innerHeight;shell.style.setProperty('--chat-viewport',Math.round(height)+'px');renderNotice();});
+            frame=requestAnimationFrame(()=>{
+                frame=0;
+                const vv=window.visualViewport;
+                const editing=document.activeElement===input;
+                const keyboard=editing&&window.matchMedia('(pointer: coarse)').matches&&vv&&vv.scale===1&&window.innerHeight-vv.height>80;
+                const height=keyboard?Math.floor(vv.height)+'px':'';
+                if(height!==lastHeight){
+                    lastHeight=height;
+                    if(height)shell.style.setProperty('--chat-viewport',height);else shell.style.removeProperty('--chat-viewport');
+                }
+                if(!userChoice&&!compact&&(keyboard||window.innerHeight<480))setCompact(true);
+            });
         }
-        content.addEventListener('scroll',schedule,{passive:true});window.addEventListener('scroll',schedule,{passive:true});
         window.addEventListener('resize',schedule);window.addEventListener('pageshow',schedule);
-        window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
+        window.visualViewport?.addEventListener('resize',schedule);
+        input.addEventListener('focus',schedule);input.addEventListener('blur',schedule);
         schedule();
     }
 }

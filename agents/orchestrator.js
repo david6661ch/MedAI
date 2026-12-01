@@ -5,7 +5,7 @@ import { verifyEvidence } from './verificationAgent.js';
 export async function agentGuidance(question,consent,{env=process.env,routeFactory=createRouter}={}){
     const clean=redactPersonalData(question),fallback=localGuidance(clean);
     // Urgencias y decisiones de alto impacto ajenas a salud no salen del servidor.
-    if(fallback.rule==='EMERGENCIA'||fallback.domains.some(d=>d!=='salud'))return fallback;
+    if(['EMERGENCIA','CONTACTO_PROFESIONAL'].includes(fallback.rule)||fallback.domains.some(d=>d!=='salud'))return fallback;
     const models=consentedModels(consent,env);
     if(!models.length)return fallback;
     const route=routeFactory(models);

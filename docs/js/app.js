@@ -1,6 +1,6 @@
 import { API_BASE } from './api-config.js';
 import { prepareAudio, audioMime, audioExtension, sniffAudio, recorderFormats, fetchWithTimeout } from './audio.js';
-import { redactPersonalData, localGuidance, safeRevision, POLICY_VERSION, sourceNotice, DISCLOSURE } from './ethics.js';
+import { redactPersonalData, localGuidance, safeRevision, POLICY_VERSION, sourceNotice, DISCLOSURE, CONTACT_URL, retrieveEvidence } from './ethics.js';
 
 const $ = id => document.getElementById(id);
 const node = (tag, text, cls) => {
@@ -327,15 +327,97 @@ function reviseUI() {
     const options=node('details',undefined,'chat-options');options.append(node('summary','Opciones de audio y privacidad'),tools,info);
     composer.querySelector('.composer').after(options,chatStatus);
     content?.append(review);
+    // Los enlaces se derivan de la navegación real, compatibles con Pages y Render.
+    const sectionNames=['Síntomas','Salud y bienestar','Medicamentos','Prevención','Hábitos saludables','Educación en salud','Orientación general','Ayuda','Soporte técnico'];
+    const sectionPaths={
+        'Síntomas':'sintomas','Salud y bienestar':'bienestar','Medicamentos':'medicamentos','Prevención':'prevencion',
+        'Hábitos saludables':'habitos','Educación en salud':'educacion','Orientación general':'orientacion','Ayuda':'ayuda','Soporte técnico':'soporte'
+    };
+    const sectionLinks=()=>{
+        const links=[...document.querySelectorAll('.nav-item[href], .shortcuts a[href]')];
+        return sectionNames.flatMap(label=>{
+            const path=sectionPaths[label];
+            const link=links.find(el=>new URL(el.href).pathname.replace(/\/$/,'').split('/').pop().replace(/\.html$/,'')===path);
+            return link?[{label,href:link.href}]:[];
+        });
+    };
+    function contactLink(){
+        const link=node('a','Contactar por WhatsApp','action-link contact-whatsapp');
+        link.href=CONTACT_URL;link.target='_blank';link.rel='noopener noreferrer';
+        return link;
+    }
+    let activeFollowup;
+    function appendFollowup(item,metadata,question){
+        if(activeFollowup){activeFollowup.querySelectorAll('button').forEach(b=>b.disabled=true);}
+        if(metadata.rule==='EMERGENCIA')return;
+        const panel=node('section',undefined,'chat-followup');panel.setAttribute('aria-label','Opciones para continuar');
+        const referral=metadata.rule==='CONTACTO_PROFESIONAL';
+        panel.append(node('p',referral?'¿Cómo prefieres continuar?':'¿Necesitas consultar con un profesional?','followup-title'));
+        const choices=node('div',undefined,'followup-actions');
+        choices.append(contactLink());
+        if(!referral){
+            const ask=button('Presento síntomas',()=>{
+                choices.querySelectorAll('button').forEach(b=>b.disabled=true);
+                bubble('Tú','Presento síntomas.');
+                const next=bubble('MedAI','¿Presentas alguno de los síntomas mencionados o deseas orientación sobre otros? Puedes consultar la sección de síntomas o contactar a un profesional. No compartas datos identificables. Si tienes una urgencia, busca atención inmediata.');
+                appendNavigation(next,['Síntomas','Orientación general'],true);
+            },'small-action followup-button');
+            const more=button('Solo busco información',()=>{
+                choices.querySelectorAll('button').forEach(b=>b.disabled=true);
+                bubble('Tú','Solo busco información.');
+                const next=bubble('MedAI','¿Sobre qué tema te gustaría saber más? Puedes elegir una sección o escribir otra pregunta.');
+                appendNavigation(next,sectionNames,false);
+            },'small-action followup-button');
+            choices.append(ask,more);
+            if(retrieveEvidence(question)?.topic){
+                choices.append(button('Quiero conocer los síntomas',()=>{
+                    const topicLabels={hypertension:'hipertensión',diabetes:'diabetes',anxiety:'ansiedad',sleep:'problemas de sueño',antibiotics:'uso de antibióticos',asthma:'asma',anemia:'anemia'};
+                    const topic=topicLabels[retrieveEvidence(question)?.topic];
+                    if(!topic)return;
+                    if(busy||recording||starting||recognition||!review.hidden||!audioPreview.hidden){show('Termina la operación actual antes de continuar.');return;}
+                    if(input.value.trim()){show('Ya tienes una consulta escrita. Envíala o bórrala antes de continuar.');return;}
+                    input.value='¿Cuáles son los síntomas relacionados con '+topic+'?';input.dispatchEvent(new Event('input'));input.focus();
+                    show('Pregunta preparada. Revísala y pulsa Enviar.');
+                },'small-action followup-button'));
+            }
+        }else{
+            choices.append(button('Tengo síntomas',()=>{
+                choices.querySelectorAll('button').forEach(b=>b.disabled=true);
+                const next=bubble('MedAI','Puedes revisar información general sobre síntomas o contactar al canal de MedAI. Si presentas una urgencia, busca atención inmediata; no esperes por WhatsApp.');
+                appendNavigation(next,['Síntomas','Orientación general'],true);
+            },'small-action followup-button'));
+        }
+        panel.append(choices,node('p','WhatsApp es un canal de contacto externo, no un servicio de urgencias. No se enviará tu consulta automáticamente. No compartas información sensible sin verificar al destinatario.','muted-copy followup-privacy'));
+        appendNavigation(panel,sectionNames,false);
+        item.append(panel);activeFollowup=panel;
+    }
+    function appendNavigation(container,names,includeContact){
+        const details=node('details',undefined,'followup-navigation');details.open=true;
+        details.append(node('summary','Explorar secciones de MedAI'));
+        const links=node('div',undefined,'followup-actions');
+        for(const s of sectionLinks().filter(x=>names.includes(x.label))){
+            const link=node('a',s.label,'small-action followup-button');link.href=s.href;links.append(link);
+        }
+        if(includeContact)links.append(contactLink());
+        details.append(links);container.append(details);
+    }
     function bubble(role,text,metadata){
         const item=node('article',undefined,'assistant-message '+(role==='Tú'?'user-message':''));
         item.append(node('strong',role),node('p',text));
         if(metadata){
-            item.append(node('p',metadata.disclosure,'muted-copy'),node('p','Regla aplicada: '+metadata.rule,'muted-copy'),node('p',sourceNotice(metadata.sources),'muted-copy'));
-            if(Array.isArray(metadata.models)&&metadata.models.length)item.append(node('p','Modelos: '+metadata.models.map(m=>m.agent+' — '+m.model).join(' · '),'muted-copy'));
-            for(const [index,source] of metadata.sources.entries()){const link=node('a','['+(index+1)+'] '+source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link,node('br'));}
+            const details=node('details',undefined,'answer-details');details.append(node('summary','Fuentes y detalles de la respuesta'));
+            details.append(node('p',metadata.disclosure,'muted-copy'),node('p','Regla aplicada: '+metadata.rule,'muted-copy'));
+            if(metadata.rule==='CONTACTO_PROFESIONAL')details.append(node('p','Contacto configurado por MedAI; no se ha consultado evidencia clínica.','muted-copy'));
+            else details.append(node('p',sourceNotice(metadata.sources),'muted-copy'));
+            if(Array.isArray(metadata.models)&&metadata.models.length)details.append(node('p','Modelos: '+metadata.models.map(m=>m.agent+' — '+m.model).join(' · '),'muted-copy'));
+            for(const [index,source] of metadata.sources.entries()){const link=node('a','['+(index+1)+'] '+source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';details.append(link,node('br'));}
+            if(metadata.sources.length)details.open=true;
+            item.append(details);
         }
-        chatLog.append(item);item.scrollIntoView({block:'nearest'});return item;
+        chatLog.append(item);
+        // Desplazar solo el panel, sin scrollIntoView sobre el documento ni animaciones.
+        if(content)content.scrollTop=content.scrollHeight;
+        return item;
     }
     send.disabled=false;send.setAttribute('aria-label','Enviar consulta');send.title='Enviar consulta';
     async function submit(){
@@ -350,13 +432,15 @@ function reviseUI() {
             return show('Se ocultaron correos, celulares o documentos detectados. Revisa otros datos personales y pulsa Enviar nuevamente.');
         }
         let result=localGuidance(question);
+        composer.closest('.main-panel')?.classList.add('has-conversation');
+        show('');
         busy=true;send.disabled=true;mic.disabled=true;attach.disabled=true;record.disabled=true;localDictation.disabled=true;
         bubble('Tú',question);
         const pending=bubble('MedAI','Procesando consulta…');
         pending.setAttribute('aria-busy','true');
         input.value='';input.dispatchEvent(new Event('input'));
         try{
-            if(apiBase()&&result.rule!=='EMERGENCIA'&&!result.domains.some(d=>d!=='salud')){
+            if(apiBase()&&!['EMERGENCIA','CONTACTO_PROFESIONAL'].includes(result.rule)&&!result.domains.some(d=>d!=='salud')){
                 show('Comprobando disponibilidad de agentes…');
                 const response=await fetchWithTimeout(apiBase()+'/api/status',{cache:'no-store'},25000);
                 if(response.ok){
@@ -375,9 +459,10 @@ function reviseUI() {
         if(leaving)return;
         const agentMessages={PROVIDER_KEY:'El proveedor rechazó su credencial.',PROVIDER_QUOTA:'El proveedor alcanzó su cuota o límite de uso.',PROVIDER_FORBIDDEN:'El proveedor no autorizó el modelo.',PROVIDER_MODEL:'El modelo no está disponible o no acepta la configuración.',PROVIDER_TIMEOUT:'El proveedor agotó el tiempo de espera.',PROVIDER_FORMAT:'El proveedor devolvió una respuesta no válida.',PROVIDER_EMPTY:'El proveedor no devolvió contenido.',PROVIDER_UNAVAILABLE:'No se pudo conectar al proveedor.',INSUFFICIENT_EVIDENCE:'Los agentes no encontraron evidencia suficiente.'};
         if(result.generatedBy==='agents')show('');else if(agentMessages[result.agentStatus])show(agentMessages[result.agentStatus]+' Se presenta orientación de respaldo.');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
-        bubble('MedAI',result.text,result);
+        const answer=bubble('MedAI',result.text,result);
+        if(!result.domains.some(d=>d!=='salud'))appendFollowup(answer,result,question);
         if(prefs().history&&!save('history',[{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure},...list('history')].slice(0,100)))show('No se pudo guardar el historial.');
-        chatStatus.textContent=result.generatedBy==='agents'?'Respuesta con selección y verificación de agentes.':'Orientación mediante reglas locales o respaldo de seguridad.';
+        chatStatus.textContent=result.rule==='CONTACTO_PROFESIONAL'?'Canal de contacto disponible.':result.generatedBy==='agents'?'Respuesta con selección y verificación de agentes.':'Orientación mediante reglas locales o respaldo de seguridad.';
     }
     send.addEventListener('click',submit);
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});

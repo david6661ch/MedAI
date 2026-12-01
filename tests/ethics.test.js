@@ -45,3 +45,5 @@ test('Pregunta con varios aspectos y evidencia parcial',()=>{
     assert.match(localGuidance('¿Cuáles son los tipos de hipertensión?').text,/No tengo esa información/);
     assert.match(localGuidance('¿Qué dosis tomar para la hipertensión?').text,/No tengo esa información/);
 });
+
+test('Solicitud de contacto profesional se resuelve localmente sin inventar atención',()=>{const r=localGuidance('Necesito consultar con un profesional');assert.equal(r.rule,'CONTACTO_PROFESIONAL');assert.match(r.text,/WhatsApp/);assert.equal(r.sources.length,0);assert.equal(localGuidance('No puedo respirar, necesito consultar con un profesional').rule,'EMERGENCIA');assert.notEqual(localGuidance('No necesito consultar con un profesional').rule,'CONTACTO_PROFESIONAL');});

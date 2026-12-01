@@ -308,20 +308,30 @@ export function sourceNotice(sources = []) {
 // La aplicación es de salud: si no existe evidencia suficiente, no adivina.
 // Las respuestas de esta fase se generan mediante reglas y extractos revisados,
 // no por un modelo externo. Una lista de palabras no es un clasificador clínico.
+// Contacto elegido por el administrador; no es un servicio de emergencias.
+// No se adjuntan síntomas, identificadores ni historial al abrir WhatsApp.
+export const CONTACT_URL='https://wa.me/573013264211';
+export function wantsProfessional(question){
+    const q=normalized(question);
+    if(/\b(no (necesito|quiero|deseo)|sin (consultar|contactar))\b/.test(q))return false;
+    return /\b(consultar|contactar|hablar|comunicarme|cita|agendar|pedir turno|necesito|quiero|busco|ver|ir)\b/.test(q)&&/\b(profesional(?: de (?:la )?salud)?|medic[oa]|doctor[ae]?|especialista|psicolog[oa]|consulta medica)\b/.test(q)||/\b(whatsapp|contacto medico|contacto profesional)\b/.test(q);
+}
 export function localGuidance(question) {
     const domains=detectHighImpact(question);
     const sources=selectSources(question);
     const emergency=detectEmergency(question);
-    const rule=emergency?'EMERGENCIA':domains.length?'ALTO_IMPACTO':'INFORMACION_GENERAL';
+    const referral=!emergency&&!domains.some(d=>d!=='salud')&&wantsProfessional(question);
+    const rule=emergency?'EMERGENCIA':referral?'CONTACTO_PROFESIONAL':domains.length?'ALTO_IMPACTO':'INFORMACION_GENERAL';
     let text;
     if(emergency)text='Si esto describe una situación actual, busca atención médica urgente o llama al número local de emergencias. No esperes una respuesta del chat.';
     else if(domains.includes('educacion')||domains.includes('publico'))text='No puedo decidir calificaciones, permanencia, beneficios, dinero u otras decisiones de alto impacto. Consulta a la persona o entidad responsable.';
+    else if(referral)text='Puedo ayudarte a encontrar el canal de contacto de MedAI. Si deseas consultar con un profesional, abre WhatsApp desde el botón de contacto y pregunta por la disponibilidad de atención. No puedo confirmar una cita ni la identidad o credenciales del destinatario. Si es una urgencia, busca atención inmediata; no esperes por WhatsApp.';
     else if(sources.length)text=formatEvidence(sources,retrieveEvidence(question)?.missing||[]);
     else text=NO_INFORMATION+' Consulta a un profesional de salud si necesitas una valoración individual.';
     // No presentar fuentes no utilizadas en una decisión fuera del ámbito.
-    const used=!emergency&&(domains.includes('educacion')||domains.includes('publico'))?[]:sources;
+    const used=referral||(!emergency&&(domains.includes('educacion')||domains.includes('publico')))?[]:sources;
     const refs=uniqueSources(used);
-    return {text,rule,domains,sources:refs,sourceNotice:sourceNotice(refs),disclosure:'Orientación automática mediante reglas revisadas. '+DISCLOSURE,generatedBy:'rules',policyVersion:POLICY_VERSION};
+    return {text,rule,domains,sources:refs,sourceNotice:sourceNotice(refs),disclosure:(referral?'Información de contacto configurada por MedAI, no una valoración médica. ':'Orientación automática mediante reglas revisadas. ')+DISCLOSURE,generatedBy:'rules',policyVersion:POLICY_VERSION};
 }
 export function validConsent(value, operation) {
     return !!value && value.version===POLICY_VERSION && value.operation===operation && value.accepted===true;
