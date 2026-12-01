@@ -22,3 +22,26 @@ for(const [field,a,b] of [['género','mujer','hombre'],['edad','20 años','60 a�
 }
 test('Consentimiento específico y vigente',()=>{assert.equal(validConsent({version:POLICY_VERSION,operation:'chat',accepted:true},'chat'),true);assert.equal(validConsent({version:POLICY_VERSION,operation:'audio',accepted:true},'chat'),false);assert.equal(validConsent(null,'chat'),false);});
 test('La revisión rechaza cambios detectables de números y negaciones',()=>{assert.equal(safeRevision('No tomé 2 mg','Tomé 20 mg'),false);assert.equal(safeRevision('no tome 2 mg','No tomé 2 mg.'),true);});
+
+test('Definición de hipertensión: responde qué es antes de los síntomas',()=>{
+    const r=localGuidance('¿Qué es la hipertensión?');
+    assert.match(r.text,/^La hipertensión arterial es una afección/);
+    assert.match(r.text,/paredes de las arterias/);
+    assert.match(r.text,/infarto/);
+    assert.ok(r.sources.some(s=>s.url.startsWith('https://www.who.int/')));
+    assert.equal(new Set(r.sources.map(s=>s.url)).size,r.sources.length);
+});
+test('Intención específica: síntomas, causas y prevención no son intercambiables',()=>{
+    const symptoms=localGuidance('¿Cuáles son los síntomas de la hipertensión?');
+    const causes=localGuidance('¿Cuáles son las causas de la hipertensión?');
+    const prevention=localGuidance('¿Cómo prevenir la hipertensión?');
+    assert.match(symptoms.text,/silenciosa/);assert.doesNotMatch(symptoms.text,/antecedentes familiares/);
+    assert.match(causes.text,/antecedentes familiares/);
+    assert.match(prevention.text,/exceso de sal/);
+});
+test('Pregunta con varios aspectos y evidencia parcial',()=>{
+    const r=localGuidance('¿Qué es la diabetes y cuáles son sus síntomas?');
+    assert.match(r.text,/glucosa/);assert.match(r.text,/sed intensa/);
+    assert.match(localGuidance('¿Cuáles son los tipos de hipertensión?').text,/No tengo esa información/);
+    assert.match(localGuidance('¿Qué dosis tomar para la hipertensión?').text,/No tengo esa información/);
+});

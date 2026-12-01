@@ -1,4 +1,4 @@
-import { catalog, localGuidance, redactPersonalData, sourceNotice, DISCLOSURE, NO_INFORMATION } from '../public/js/ethics.js';
+import { catalog, localGuidance, redactPersonalData, sourceNotice, DISCLOSURE, NO_INFORMATION, retrieveEvidence, formatEvidence, uniqueSources } from '../public/js/ethics.js';
 import { consentedModels, createRouter } from '../services/agentRouter.js';
 import { selectEvidence } from './evidenceAgent.js';
 import { verifyEvidence } from './verificationAgent.js';
@@ -18,7 +18,7 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
     if(!verified)return failure();
     if(verified.value.approved!==true)return abstain();
     const used=selection.ids.map(id=>catalog[id]);
-    const sources=used.map(({id,name,url})=>({id,name,url}));
+    const sources=uniqueSources(used);
     // No mostrar prosa clínica inventada por el modelo: composición extractiva.
-    return {...fallback,text:used.map(s=>s.text).join('\n\n')+'\n\nInformación general; no constituye una valoración individual.',sources,sourceNotice:sourceNotice(sources),disclosure:'Selección y verificación mediante IA sobre un catálogo acotado. '+DISCLOSURE,generatedBy:'agents',agentStatus:'OK',models:[{agent:'Selección de evidencia',provider:selection.provider,model:selection.model},{agent:'Verificación',provider:verified.provider,model:verified.model}]};
+    return {...fallback,text:formatEvidence(used,retrieveEvidence(clean)?.missing||[]),sources,sourceNotice:sourceNotice(sources),disclosure:'Selección y verificación mediante IA de evidencia organizada por intención. Las referencias numeradas corresponden a los fragmentos utilizados. '+DISCLOSURE,generatedBy:'agents',agentStatus:'OK',models:[{agent:'Selección de evidencia',provider:selection.provider,model:selection.model},{agent:'Verificación',provider:verified.provider,model:verified.model}]};
 }

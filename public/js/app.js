@@ -333,7 +333,7 @@ function reviseUI() {
         if(metadata){
             item.append(node('p',metadata.disclosure,'muted-copy'),node('p','Regla aplicada: '+metadata.rule,'muted-copy'),node('p',sourceNotice(metadata.sources),'muted-copy'));
             if(Array.isArray(metadata.models)&&metadata.models.length)item.append(node('p','Modelos: '+metadata.models.map(m=>m.agent+' — '+m.model).join(' · '),'muted-copy'));
-            for(const source of metadata.sources){const link=node('a',source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link,node('br'));}
+            for(const [index,source] of metadata.sources.entries()){const link=node('a','['+(index+1)+'] '+source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link,node('br'));}
         }
         chatLog.append(item);item.scrollIntoView({block:'nearest'});return item;
     }

@@ -54,3 +54,10 @@ test('Rechazo de acceso a un modelo permite probar otro autorizado',async()=>{
     const result=await createRouter(models,{env,fetcher,now:()=>1000000})('selección',{question:'ficticia'});
     assert.ok(result);assert.equal(calls,2);
 });
+
+test('Los agentes no pueden sustituir la definición de hipertensión por un fragmento de síntomas',async()=>{
+    let calls=0;
+    const routeFactory=()=>async(system,user)=>{calls++;if(calls===1){assert.ok(user.evidence.every(x=>x.id.startsWith('hypertension')));return {value:{ids:['hypertension_symptoms']},model:'qwen',provider:'Groq'};}assert.ok(user.selected.some(x=>x.id==='hypertension'));return {value:{approved:true},model:'qwen',provider:'Groq'};};
+    const r=await agentGuidance('¿Qué es la hipertensión?',consent,{env,routeFactory});
+    assert.equal(r.generatedBy,'agents');assert.match(r.text,/^La hipertensión arterial es una afección/);assert.match(r.text,/infarto/);assert.match(r.text,/\[1\]/);
+});
