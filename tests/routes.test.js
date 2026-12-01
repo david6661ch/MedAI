@@ -98,3 +98,11 @@ test('Documentos para consulta permanecen locales y requieren decisión explíci
  assert.match(js,/adjuntar manualmente los archivos originales/);assert.match(js,/navigator\.share\(\{files:/);assert.match(js,/navigator\.canShare/);assert.match(js,/clearAudio\(\);clearDocuments\(\)/);
  assert.doesNotMatch(js,/api\([^)]*referralFiles/);
 });
+
+test('El botón principal abre el selector unificado y separa documentos de audio',async()=>{
+    const js=await(await fetch(base+'/js/app.js')).text();
+    assert.match(js,/attach\.addEventListener\('click',\(\)=>attachmentPicker\.click\(\)\)/);
+    assert.match(js,/selection\.kind==='documents'\)selectDocuments\(files\)/);
+    assert.match(js,/selection\.kind==='audio'\)await selectedAudio\(files\[0\]\)/);
+    assert.equal((await fetch(base+'/js/attachments.js')).status,200);
+});

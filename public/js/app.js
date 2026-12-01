@@ -1,4 +1,5 @@
 import { API_BASE } from './api-config.js';
+import { DOCUMENT_ACCEPT, ATTACHMENT_ACCEPT, attachmentKind, attachmentSelection, documentSelectionError, withDemoAccess } from './attachments.js';
 import { historyPreferences, setHistoryPreference, readHistory, recordHistory, readQueryFavorites, saveQueryFavorite, removeQueryFavorite } from './historyStore.js';
 import { prepareAudio, audioMime, audioExtension, sniffAudio, recorderFormats, fetchWithTimeout } from './audio.js';
 import { redactPersonalData, localGuidance, safeRevision, POLICY_VERSION, sourceNotice, DISCLOSURE, CONTACT_URL, retrieveEvidence } from './ethics.js';
@@ -57,16 +58,17 @@ function apiBase() {
     }
     return '';
 }
-async function requestDemoCode(){
+async function requestDemoCode(retry=false){
     if(demoCode)return demoCode;
     const dialog=node('dialog',undefined,'demo-access');
     if(typeof dialog.showModal!=='function')throw Error('Actualiza el navegador para ingresar el código de acceso.');
-    const label=node('label','Código de acceso a la demo (no es la API key de Groq)');
-    const field=node('input',undefined,'form-control');field.type='password';field.autocomplete='off';field.required=true;field.id='demo-code';label.htmlFor=field.id;
+    const label=node('label',retry?'Código rechazado. Introduce el valor de MEDAI_DEMO_ACCESS_CODE de Render (no la API key).':'Código de acceso a la demo (no es la API key de Groq)');
+    const field=node('input',undefined,'form-control');field.type='password';field.autocomplete='off';field.required=true;field.minLength=32;field.maxLength=505;field.id='demo-code';label.htmlFor=field.id;
     const form=node('form');form.method='dialog';
     const submit=node('button','Continuar','action-button');submit.type='submit';submit.value='ok';
     const cancel=button('Cancelar',()=>dialog.close('cancel'));
-    form.addEventListener('submit',event=>{event.preventDefault();if(field.value.trim())dialog.close('ok');});
+    form.addEventListener('submit',event=>{event.preventDefault();if(field.value.trim().length>=32)dialog.close('ok');else{field.setCustomValidity('Introduce un código de al menos 32 caracteres.');field.reportValidity();}});
+    field.addEventListener('input',()=>field.setCustomValidity(''));
     form.append(label,field,submit,cancel);dialog.append(form);document.body.append(dialog);
     return new Promise(resolve=>{dialog.addEventListener('close',()=>{const value=dialog.returnValue==='ok'?field.value.trim():'';field.value='';dialog.remove();demoCode=value;resolve(value);},{once:true});dialog.showModal();field.focus();});
 }
@@ -75,14 +77,13 @@ async function api(operation, payload, type = 'application/json', extraConsent={
     if (!base) throw Error('No hay un servidor API configurado.');
     // Render también exige autorización cuando se usa su propia interfaz.
     const remote=!['localhost','127.0.0.1','[::1]'].includes(new URL(base).hostname);
-    if(remote&&!await requestDemoCode())throw Error('Envío cancelado.');
-    const response = await fetchWithTimeout(base + '/api/' + operation, {
-        method: 'POST', headers: { 'Content-Type': type, 'X-MedAI-Consent': JSON.stringify({version:POLICY_VERSION,operation,accepted:true,...extraConsent}), ...(remote?{Authorization:'Bearer '+demoCode}:{}) },
+    const response = await withDemoAccess({remote,ask:requestDemoCode,clear:()=>{demoCode='';},request:code=>fetchWithTimeout(base + '/api/' + operation, {
+        method: 'POST', headers: { 'Content-Type': type, 'X-MedAI-Consent': JSON.stringify({version:POLICY_VERSION,operation,accepted:true,...extraConsent}), ...(remote?{Authorization:'Bearer '+code}:{}) },
         body: type === 'application/json' ? JSON.stringify(payload) : payload,
         cache: 'no-store', redirect: 'error'
-    });
+    })});
     if (!response.ok) {
-        if(response.status===401){demoCode='';throw Error('Código de acceso incorrecto. Vuelve a intentarlo.');}
+        if(response.status===401)throw Error('El servidor rechazó la autorización.');
         if(response.status===429)throw Error('Límite temporal de solicitudes de la demo. Intenta más tarde.');
         const detail = await response.json().catch(()=>({}));
         const messages = { PROVIDER_KEY:'La clave del proveedor no está configurada o fue rechazada.', PROVIDER_QUOTA:'El proveedor alcanzó su límite de uso. Intenta más tarde.', PROVIDER_AUDIO:'El proveedor rechazó el formato o contenido del audio.', PROVIDER_SILENCE:'Whisper detectó probable silencio. Escucha el audio y prueba otro micrófono.', PROVIDER_EMPTY:'El proveedor no devolvió texto. Habla claramente y prueba una grabación más larga.', PROVIDER_TIMEOUT:'El proveedor tardó demasiado en responder.', PROVIDER_UNAVAILABLE:'No se pudo contactar con el proveedor.', PROVIDER_FORBIDDEN:'El proveedor denegó el acceso al modelo.' };
@@ -227,7 +228,8 @@ function reviseUI() {
         audioPreview.scrollIntoView({block:'nearest'});
     }
     const audioFile = node('input'); audioFile.type='file'; audioFile.accept='audio/*,.webm,.mp4,.m4a,.mp3,.mpeg,.mpga,.wav,.ogg,.oga,.opus,.flac,.aac,.txt,text/plain'; audioFile.hidden=true;
-    const documentPicker=node('input');documentPicker.type='file';documentPicker.accept='.pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain';documentPicker.multiple=true;documentPicker.hidden=true;
+    const documentPicker=node('input');documentPicker.type='file';documentPicker.accept=DOCUMENT_ACCEPT;documentPicker.multiple=true;documentPicker.hidden=true;
+    const attachmentPicker=node('input');attachmentPicker.type='file';attachmentPicker.accept=ATTACHMENT_ACCEPT;attachmentPicker.multiple=true;attachmentPicker.hidden=true;
     // Solo selección local en memoria; no leer, subir, analizar ni persistir documentos.
     let referralFiles=[],documentConsent=false;
     const documentPanel=node('section',undefined,'content-panel document-referral');documentPanel.hidden=true;
@@ -254,16 +256,24 @@ function reviseUI() {
         shareLink.href=CONTACT_URL+'?text='+encodeURIComponent('Hola, deseo coordinar una consulta y conocer el canal autorizado para compartir documentos con el profesional.');
         documentState.textContent=referralFiles.length?referralFiles.length+' documento(s) seleccionados localmente. Ninguno ha sido enviado.':'No hay documentos seleccionados.';
     }
-    function clearDocuments(){referralFiles=[];documentConsent=false;documentPicker.value='';refreshDocuments();documentPanel.hidden=true;}
+    function clearDocuments(){referralFiles=[];documentConsent=false;documentPicker.value='';attachmentPicker.value='';refreshDocuments();documentPanel.hidden=true;}
     consentCheck.addEventListener('change',()=>{documentConsent=consentCheck.checked&&referralFiles.length>0;refreshDocuments();});
+    function revealDocumentPanel(){
+        documentPanel.hidden=false;refreshDocuments();
+        if(content)content.scrollTop+=documentPanel.getBoundingClientRect().top-content.getBoundingClientRect().top;
+    }
+    function selectDocuments(files){
+        if(!files.length)return;
+        const error=documentSelectionError(files);
+        if(error)return show(error);
+        // Una selección nueva requiere autorización nueva; no acumular archivos ocultos.
+        referralFiles=[...files];documentConsent=false;revealDocumentPanel();
+        show('Documentos preparados localmente. Decide si deseas compartirlos con el profesional.');
+    }
     documentPicker.addEventListener('change',()=>{
-        const files=[...documentPicker.files];documentPicker.value='';documentConsent=false;
-        if(!files.length){refreshDocuments();return;}
-        if(files.length>5||files.some(file=>!file.size||file.size>10*1024*1024||!/\.(pdf|png|jpe?g|webp|txt)$/i.test(file.name))){refreshDocuments();return show('Selecciona hasta 5 archivos PDF, JPG, PNG, WEBP o TXT, de máximo 10 MB cada uno.');}
-        referralFiles=files;documentPanel.hidden=false;refreshDocuments();
-        if(content)content.scrollTop=content.scrollHeight;
+        const files=[...documentPicker.files];documentPicker.value='';selectDocuments(files);
     });
-    function prepareDocuments(){if(busy||recording||starting||recognition)return show('Termina la operación actual antes de seleccionar documentos.');documentPanel.hidden=false;refreshDocuments();documentPicker.click();}
+    function prepareDocuments(){if(busy||recording||starting||recognition)return show('Termina la operación actual antes de seleccionar documentos.');revealDocumentPanel();documentPicker.click();}
     documentPanel.append(node('h2','Documentos para consulta profesional'),node('p','¿Quieres que un profesional tenga en cuenta los documentos seleccionados? Selecciona únicamente archivos ficticios para esta demo. MedAI no asigna médicos ni transmite archivos a la IA o a WhatsApp automáticamente.','section-description'),documentList,documentState,consentLabel,shareLink,shareFiles,directLink,node('p','Verifica la identidad del destinatario y el canal autorizado antes de compartir. En WhatsApp puedes adjuntar manualmente los archivos originales. Si tu dispositivo lo permite, también puedes abrir el selector de aplicaciones para compartirlos con un destinatario que elijas. No se confirma una cita ni la recepción. Si es una urgencia, no esperes por WhatsApp.','muted-copy'),button('Seleccionar documentos',prepareDocuments,'small-action'),button('Descartar documentos',clearDocuments,'small-action'));
     content?.append(documentPanel);
     const nativeFile=node('input');nativeFile.type='file';nativeFile.accept='audio/*';nativeFile.setAttribute('capture','user');nativeFile.hidden=true;
@@ -288,19 +298,28 @@ function reviseUI() {
     async function selectedFile(event){
         const picker=event.currentTarget,file=picker.files[0];picker.value='';
         if(!file) return;
-        if(file.type==='text/plain'||file.name.toLowerCase().endsWith('.txt')){
+        if(picker===audioFile&&file.name.toLowerCase().endsWith('.txt')){
             if(file.size>100000) return show('El archivo de texto supera 100 KB.');
             transcript(await file.text());
-        } else {
+        } else if(attachmentKind(file)==='document')selectDocuments([file]);
+        else await selectedAudio(file);
+    }
+    async function selectedAudio(file){
             if(!file.size||file.size>10*1024*1024)return show('El audio está vacío o supera 10 MB.');
             try{const mime=audioMime(file.type,file.name)||sniffAudio(new Uint8Array(await file.slice(0,64).arrayBuffer()));if(!mime)return show('Formato no reconocido. Usa WAV, MP3, M4A, MP4, OGG, FLAC o WebM.');await previewAudio(new Blob([file],{type:mime}));}catch{show('No se pudo leer el archivo.');}
-        }
     }
+    attachmentPicker.addEventListener('change',async()=>{
+        const files=[...attachmentPicker.files];attachmentPicker.value='';
+        const selection=attachmentSelection(files);
+        if(selection.kind==='documents')selectDocuments(files);
+        else if(selection.kind==='audio')await selectedAudio(files[0]);
+        else if(selection.kind==='invalid')show(selection.error);
+    });
     audioFile.addEventListener('change',selectedFile);nativeFile.addEventListener('change',selectedFile);
-    attach.disabled=false; attach.setAttribute('aria-label','Adjuntar audio o archivo de texto');
-    attach.title='Adjuntar audio o texto';
-    attach.addEventListener('click',()=>audioFile.click());
-    tools.append(audioFile,documentPicker,nativeFile,button('Preparar documentos para el profesional',prepareDocuments,'small-action'),button('Grabar con dispositivo',()=>{if(!busy&&!recording&&!starting&&!recognition)nativeFile.click();},'small-action'),button('Revisar redacción',()=>{if(input.value.trim())transcript(input.value);else show('Escribe un texto primero.');},'small-action'));
+    attach.disabled=false; attach.setAttribute('aria-label','Adjuntar documentos, imágenes o audio');
+    attach.title='Adjuntar documentos, imágenes o audio';
+    attach.addEventListener('click',()=>attachmentPicker.click());
+    tools.append(attachmentPicker,audioFile,documentPicker,nativeFile,button('Adjuntar audio o importar TXT al chat',()=>{if(!busy&&!recording&&!starting&&!recognition)audioFile.click();},'small-action'),button('Preparar documentos para el profesional',prepareDocuments,'small-action'),button('Grabar con dispositivo',()=>{if(!busy&&!recording&&!starting&&!recognition)nativeFile.click();},'small-action'),button('Revisar redacción',()=>{if(input.value.trim())transcript(input.value);else show('Escribe un texto primero.');},'small-action'));
     const deviceSelect=node('select',undefined,'form-select');deviceSelect.setAttribute('aria-label','Micrófono de entrada');
     const defaultDevice=node('option','Micrófono predeterminado');defaultDevice.value='';deviceSelect.append(defaultDevice);
     async function refreshDevices(){
@@ -392,7 +411,7 @@ function reviseUI() {
     composer.append(history.wrap);
     // Mantener el estado de voz y errores junto a la barra persistente.
     composer.prepend(status);
-    const options=node('details',undefined,'chat-options');options.append(node('summary','Opciones de audio y privacidad'),tools,info);
+    const options=node('details',undefined,'chat-options');options.append(node('summary','Opciones de archivos, audio y privacidad'),tools,info);
     composer.querySelector('.composer').after(options,chatStatus);
     content?.append(review);
     // Los enlaces se derivan de la navegación real, compatibles con Pages y Render.
@@ -412,7 +431,7 @@ function reviseUI() {
     function contactLink(){
         const link=node('a','Contactar por WhatsApp','action-link contact-whatsapp');
         link.href=CONTACT_URL;link.target='_blank';link.rel='noopener noreferrer';
-        link.addEventListener('click',event=>{if(referralFiles.length){event.preventDefault();documentPanel.hidden=false;refreshDocuments();if(content)content.scrollTop=content.scrollHeight;show('Elige si deseas coordinar la consulta con documentos o sin ellos.');}});
+        link.addEventListener('click',event=>{if(referralFiles.length){event.preventDefault();revealDocumentPanel();show('Elige si deseas coordinar la consulta con documentos o sin ellos.');}});
         return link;
     }
     let activeFollowup;

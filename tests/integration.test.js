@@ -18,7 +18,7 @@ test('Exportación estática: páginas, enlaces y recursos', async () => {
             await access(new URL(path.replace(/^(?:\.\/|\/MedAI\/)/,''),root));
         }
     }
-    for(const path of ['js/app.js','js/audio.js','js/api-config.js','js/composer.js','js/ethics.js','js/historyStore.js','css/styles.css']){
+    for(const path of ['js/app.js','js/audio.js','js/api-config.js','js/composer.js','js/ethics.js','js/historyStore.js','js/attachments.js','css/styles.css']){
         const a=await readFile(new URL('../public/'+path,import.meta.url));
         const b=await readFile(new URL(path,root));
         if(path==='js/api-config.js'&&process.env.MEDAI_PUBLIC_API_BASE?.trim()){
