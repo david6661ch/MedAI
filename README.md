@@ -63,3 +63,6 @@ Demo controlada: activa MEDAI_AGENT_MODE_APPROVED y MEDAI_GROQ_TEXT_APPROVED sol
 
 ### Interfaz de chat adaptable
 La conversación se desplaza dentro de su propio panel, la barra de escritura queda al pie, el aviso médico se compacta al desplazarse o con altura reducida y puede expandirse con un botón. En móviles el menú se pliega, y visualViewport ajusta la altura cuando el teclado está visible. No se oculta la advertencia principal. Validar en navegadores y dispositivos reales antes de producción.
+
+### Render: corregir Port scan timeout
+Render establece RENDER=true y PORT. MedAI detecta ese entorno automáticamente, escucha en 0.0.0.0 y usa PORT (10000 por defecto en modo público). Si el código de acceso no existe, el health check /api/status funciona, pero las solicitudes POST y proveedores externos quedan bloqueados hasta configurar MEDAI_DEMO_ACCESS_CODE. El modo local sigue en 127.0.0.1. Si se creó el servicio manualmente en vez de Blueprint, revisa las variables privadas de render.yaml y usa npm run start:server. No publiques credenciales.

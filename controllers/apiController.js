@@ -100,7 +100,10 @@ export async function handleApi(req,res,path){
     if(!allowedOrigin(req)){return json(res,403,{error:'Origin not allowed'});}
     if(req.headers.origin){res.setHeader('Access-Control-Allow-Origin',req.headers.origin);res.setHeader('Vary','Origin');}
     if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-MedAI-Consent, Authorization','Access-Control-Max-Age':'600'});res.end();return;}
-    if(operation==='status'&&req.method==='GET')return json(res,200,{chat:true,chatMode:agentModels().length?'agents':'rules',agentProviders:agentProviders(),policyVersion:POLICY_VERSION,accessRequired:publicMode(),revise:!!configured('revise').length,transcribe:!!configured('transcribe').length,support:!!configured('support').length});
+    if(operation==='status'&&req.method==='GET'){
+        const ready=!publicMode()||accessConfigured();
+        return json(res,200,{chat:true,chatMode:ready&&agentModels().length?'agents':'rules',agentProviders:ready?agentProviders():[],policyVersion:POLICY_VERSION,accessRequired:publicMode(),accessConfigured:ready,revise:ready&&!!configured('revise').length,transcribe:ready&&!!configured('transcribe').length,support:ready&&!!configured('support').length});
+    }
     if(!Object.hasOwn(limits,operation))return json(res,404,{error:'Not found'});
     if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});
     if(publicMode()&&!accessConfigured())return json(res,503,{error:'Demo not configured'});

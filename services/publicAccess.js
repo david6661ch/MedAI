@@ -1,6 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-export const publicMode = (env=process.env) => env.MEDAI_PUBLIC_BACKEND === 'true';
+// Render injects RENDER=true even for a service created without a Blueprint.
+// Never let a missing or false manual flag turn a hosted service into an unprotected local API.
+export const publicMode = (env=process.env) => env.RENDER === 'true' || env.MEDAI_PUBLIC_BACKEND === 'true';
+export const listenHost = (env=process.env) => publicMode(env) ? '0.0.0.0' : '127.0.0.1';
 export const accessConfigured = (env=process.env) => typeof env.MEDAI_DEMO_ACCESS_CODE === 'string' && env.MEDAI_DEMO_ACCESS_CODE.trim().length >= 32;
 export function validAccess(header,env=process.env){
     if(!publicMode(env))return true;

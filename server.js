@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { loadEnvFile } from 'node:process';
 import { getProviders } from './services/providerConfig.js';
-import { publicMode, accessConfigured } from './services/publicAccess.js';
+import { publicMode, accessConfigured, listenHost } from './services/publicAccess.js';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { route } from './routes/pageRoutes.js';
@@ -46,15 +46,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             process.exit(1);
         }
     }
-    const port = Number(process.env.PORT || 3000);
     const isPublic=publicMode();
-    if(isPublic&&!accessConfigured()){console.error('Falta un código de acceso privado de al menos 32 caracteres.');process.exit(1);}
+    const port = Number(process.env.PORT || (isPublic?10000:3000));
+    const host=listenHost();
+    if(isPublic&&!accessConfigured())console.warn('Modo público protegido: solicitudes POST bloqueadas hasta configurar MEDAI_DEMO_ACCESS_CODE (32 caracteres o más).');
     server.requestTimeout=30000;
     server.headersTimeout=15000;
-    server.listen(port, isPublic?'0.0.0.0':'127.0.0.1', () => {
+    server.listen(port, host, () => {
         const url = `http://127.0.0.1:${server.address().port}/`;
-        console.log(`MedAI disponible en ${url}`);
-        console.log(getProviders('transcribe').length ? 'Transcripción: configurada (conexión real aún sin probar).' : 'Transcripción: no habilitada. Ejecuta npm run setup:groq.');
+        console.log(`MedAI escuchando en ${host}:${server.address().port} (${isPublic?'modo público protegido':'modo local'}).`);
+        if(!isPublic)console.log(`MedAI disponible en ${url}`);
+        console.log((!isPublic||accessConfigured())&&getProviders('transcribe').length ? 'Transcripción: configurada (conexión real aún sin probar).' : 'Transcripción: no habilitada. Ejecuta npm run setup:groq.');
         if (!isPublic && process.argv.includes('--open')) openBrowser(url);
     });
 }

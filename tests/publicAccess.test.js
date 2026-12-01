@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {server} from '../server.js';
 import {POLICY_VERSION} from '../public/js/ethics.js';
-import {validAccess,reserveDemoRequest} from '../services/publicAccess.js';
+import {validAccess,reserveDemoRequest,publicMode,listenHost} from '../services/publicAccess.js';
 test('Demo protege API y conserva consentimiento',async()=>{
     const code='a'.repeat(40);
     assert.equal(validAccess(undefined,{MEDAI_PUBLIC_BACKEND:'true'}),false);
@@ -29,4 +29,29 @@ test('Límite de concurrencia y presupuesto diario de demo',()=>{
     for(let i=0;i<58;i++){const release=reserveDemoRequest(date);assert.ok(release);release();}
     assert.equal(reserveDemoRequest(date),null);
     const next=reserveDemoRequest(new Date('2099-01-02T00:00:00Z'));assert.ok(next);next();
+});
+
+test('Render activa protección y escucha pública incluso sin variable manual',()=>{
+    assert.equal(publicMode({RENDER:'true'}),true);
+    assert.equal(publicMode({RENDER:'true',MEDAI_PUBLIC_BACKEND:'false'}),true);
+    assert.equal(listenHost({RENDER:'true'}),'0.0.0.0');
+    assert.equal(listenHost({}),'127.0.0.1');
+    assert.equal(validAccess(undefined,{RENDER:'true'}),false);
+});
+test('Render sin código: health check operativo, POST y proveedores bloqueados',async()=>{
+    const keys=['RENDER','MEDAI_PUBLIC_BACKEND','MEDAI_DEMO_ACCESS_CODE'];
+    const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+    process.env.RENDER='true';delete process.env.MEDAI_PUBLIC_BACKEND;delete process.env.MEDAI_DEMO_ACCESS_CODE;
+    await new Promise(r=>server.listen(0,listenHost(),r));
+    const base='http://127.0.0.1:'+server.address().port;
+    try{
+        assert.equal(server.address().address,'0.0.0.0');
+        const status=await fetch(base+'/api/status');
+        assert.equal(status.status,200);
+        const info=await status.json();
+        assert.equal(info.accessRequired,true);assert.equal(info.accessConfigured,false);
+        assert.equal(info.transcribe,false);assert.equal(info.chatMode,'rules');
+        const post=await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"message":"Prueba"}'});
+        assert.equal(post.status,503);
+    }finally{for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}await new Promise(r=>server.close(r));}
 });
