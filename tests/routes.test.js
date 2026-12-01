@@ -82,3 +82,5 @@ test('Recursos interactivos y API sin configuración', async () => {
     assert.equal((await fetch(base+'/api/status')).status,200);
     assert.equal((await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://untrusted.example'},body:JSON.stringify({message:'prueba'})})).status,403);
 });
+
+test('Chat con compositor fijo y advertencia compactable',async()=>{const css=await(await fetch(base+'/css/styles.css')).text();const js=await(await fetch(base+'/js/composer.js')).text();assert.match(css,/\.chat-panel > \.main-content\s*\{[\s\S]*?overflow-y: auto/);assert.match(css,/\.notice-compact/);assert.match(js,/visualViewport/);assert.match(js,/aria-expanded/);});

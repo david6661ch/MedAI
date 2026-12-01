@@ -68,13 +68,13 @@ async function requestDemoCode(){
     form.append(label,field,submit,cancel);dialog.append(form);document.body.append(dialog);
     return new Promise(resolve=>{dialog.addEventListener('close',()=>{const value=dialog.returnValue==='ok'?field.value.trim():'';field.value='';dialog.remove();demoCode=value;resolve(value);},{once:true});dialog.showModal();field.focus();});
 }
-async function api(operation, payload, type = 'application/json') {
+async function api(operation, payload, type = 'application/json', extraConsent={}) {
     const base = apiBase();
     if (!base) throw Error('No hay un servidor API configurado.');
     const remote=base!==location.origin;
     if(remote&&!await requestDemoCode())throw Error('Envío cancelado.');
     const response = await fetchWithTimeout(base + '/api/' + operation, {
-        method: 'POST', headers: { 'Content-Type': type, 'X-MedAI-Consent': JSON.stringify({version:POLICY_VERSION,operation,accepted:true}), ...(remote?{Authorization:'Bearer '+demoCode}:{}) },
+        method: 'POST', headers: { 'Content-Type': type, 'X-MedAI-Consent': JSON.stringify({version:POLICY_VERSION,operation,accepted:true,...extraConsent}), ...(remote?{Authorization:'Bearer '+demoCode}:{}) },
         body: type === 'application/json' ? JSON.stringify(payload) : payload,
         cache: 'no-store'
     });
@@ -125,7 +125,7 @@ function reviseUI() {
     const mic = composer.querySelector('[aria-label*="micrófono"]');
     const attach = composer.querySelector('.attach-button');
     const tools = node('div', undefined, 'chat-tools');
-    const info = node('p', 'Orientación local por reglas. Ocultamos correos, celulares y documentos; elimina nombres y otros datos identificables. No usamos consultas para entrenar ni evaluar. Audio y corrección externa requieren autorización específica.', 'muted-copy');
+    const info = node('p', 'Orientación con reglas locales o agentes autorizados sobre fuentes acotadas. Ocultamos correos, celulares y documentos; elimina nombres y otros datos identificables. El envío externo requiere autorización específica. Usa solo consultas ficticias en la demo.', 'muted-copy');
     const review = node('section', undefined, 'content-panel transcript-review');
     review.hidden = true;
     review.append(node('h2','Revisar texto antes de enviar'));
@@ -329,6 +329,7 @@ function reviseUI() {
         item.append(node('strong',role),node('p',text));
         if(metadata){
             item.append(node('p',metadata.disclosure,'muted-copy'),node('p','Regla aplicada: '+metadata.rule,'muted-copy'),node('p',sourceNotice(metadata.sources),'muted-copy'));
+            if(Array.isArray(metadata.models)&&metadata.models.length)item.append(node('p','Modelos: '+metadata.models.map(m=>m.agent+' — '+m.model).join(' · '),'muted-copy'));
             for(const source of metadata.sources){const link=node('a',source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link,node('br'));}
         }
         chatLog.append(item);item.scrollIntoView({block:'nearest'});
@@ -344,13 +345,31 @@ function reviseUI() {
             input.value=question;input.dispatchEvent(new Event('input'));
             return show('Se ocultaron correos, celulares o documentos detectados. Revisa otros datos personales y pulsa Enviar nuevamente.');
         }
-        // Respuestas locales, sin transferencia a un proveedor ni diagnóstico.
-        const result=localGuidance(question);
+        let result=localGuidance(question);
+        busy=true;send.disabled=true;mic.disabled=true;attach.disabled=true;record.disabled=true;localDictation.disabled=true;
+        const original=input.value;
+        try{
+            if(apiBase()&&result.rule!=='EMERGENCIA'&&!result.domains.some(d=>d!=='salud')){
+                show('Comprobando disponibilidad de agentes…');
+                const response=await fetchWithTimeout(apiBase()+'/api/status',{cache:'no-store'},25000);
+                if(response.ok){
+                    const config=await response.json(),providers=Array.isArray(config.agentProviders)?config.agentProviders.filter(x=>['Groq','Mistral'].includes(x)):[];
+                    if(config.chatMode==='agents'&&providers.length&&confirm('¿Autorizar el envío de esta consulta ficticia, sin datos identificables, a '+providers.join(' y ')+' para selección y verificación de evidencia? Revisa el texto antes de aceptar. Si rechazas, se responderá localmente.')){
+                        show('Agentes buscando y verificando evidencia…');
+                        const remote=await api('chat',{message:question},'application/json',{agents:true,agentProviders:providers});
+                        if(remote&&typeof remote.text==='string'&&Array.isArray(remote.sources)&&typeof remote.disclosure==='string')result=remote;
+                    }
+                }
+            }
+        }catch(err){show('Agentes no disponibles: '+err.message+'. Se usó la orientación local.');}
+        finally{busy=false;send.disabled=false;mic.disabled=false;attach.disabled=false;record.disabled=false;localDictation.disabled=false;}
+        if(leaving)return;
+        if(result.generatedBy==='agents')show('');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
         bubble('Tú',question);
         bubble('MedAI',result.text,result);
         if(prefs().history&&!save('history',[{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure},...list('history')].slice(0,100)))show('No se pudo guardar el historial.');
-        input.value='';input.dispatchEvent(new Event('input'));
-        chatStatus.textContent='Orientación mediante reglas; no se ha enviado la consulta a un modelo.';
+        if(input.value===original){input.value='';input.dispatchEvent(new Event('input'));}
+        chatStatus.textContent=result.generatedBy==='agents'?'Respuesta con selección y verificación de agentes.':'Orientación mediante reglas locales o respaldo de seguridad.';
     }
     send.addEventListener('click',submit);
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});

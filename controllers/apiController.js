@@ -1,4 +1,6 @@
 import { Buffer } from 'node:buffer';
+import { agentModels, agentProviders } from '../services/agentRouter.js';
+import { agentGuidance } from '../agents/orchestrator.js';
 import { publicMode, accessConfigured, validAccess, reserveDemoRequest } from '../services/publicAccess.js';
 import { audioMime, audioExtension, sniffAudio } from '../public/js/audio.js';
 import { getProviders } from '../services/providerConfig.js';
@@ -58,7 +60,7 @@ async function upstream(operation, provider, payload, mime) {
     if(provider.kind==='openai'&&['chat','revise'].includes(operation)){
         if(!provider.model)throw Error('missing model');
         headers['Content-Type']='application/json';
-        data=JSON.stringify({model:provider.model,messages:[{role:'system',content:operation==='chat'?safety:editing},{role:'user',content:operation==='chat'?payload.message:payload.text}]});
+        data=JSON.stringify({model:provider.model,messages:[{role:'system',content:operation==='chat'?safety:editing},{role:'user',content:operation==='chat'?payload.message:payload.text}],temperature:0,...(provider.model.startsWith('qwen/')?{reasoning_effort:'none',max_completion_tokens:2048}:{max_tokens:2048})});
     }else if(provider.kind==='openai'&&operation==='transcribe'){
         if(!provider.model)throw Error('missing model');
         const ext=audioExtension(mime);if(!ext)throw Error('Formato no reconocido');
@@ -98,7 +100,7 @@ export async function handleApi(req,res,path){
     if(!allowedOrigin(req)){return json(res,403,{error:'Origin not allowed'});}
     if(req.headers.origin){res.setHeader('Access-Control-Allow-Origin',req.headers.origin);res.setHeader('Vary','Origin');}
     if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-MedAI-Consent, Authorization','Access-Control-Max-Age':'600'});res.end();return;}
-    if(operation==='status'&&req.method==='GET')return json(res,200,{chat:true,chatMode:'rules',policyVersion:POLICY_VERSION,accessRequired:publicMode(),revise:!!configured('revise').length,transcribe:!!configured('transcribe').length,support:!!configured('support').length});
+    if(operation==='status'&&req.method==='GET')return json(res,200,{chat:true,chatMode:agentModels().length?'agents':'rules',agentProviders:agentProviders(),policyVersion:POLICY_VERSION,accessRequired:publicMode(),revise:!!configured('revise').length,transcribe:!!configured('transcribe').length,support:!!configured('support').length});
     if(!Object.hasOwn(limits,operation))return json(res,404,{error:'Not found'});
     if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});
     if(publicMode()&&!accessConfigured())return json(res,503,{error:'Demo not configured'});
@@ -125,8 +127,7 @@ export async function handleApi(req,res,path){
         if(operation==='transcribe')mime=audioMime(mime)||((!mime||mime==='application/octet-stream')?sniffAudio(raw):'');
         payload=validate(operation,raw,mime);
     }catch(e){return json(res,e.status||400,{error:'Invalid or oversized input'});}
-    // Control humano y fuentes: no enviar consultas clínicas a un modelo generativo en esta etapa.
-    if(operation==='chat')return json(res,200,localGuidance(payload.message));
+    if(operation==='chat')return json(res,200,await agentGuidance(payload.message,consent));
     // Evita duplicar solicitudes de soporte; para otros servicios solo hay fallback
     // si el administrador configuró explícitamente varios proveedores.
     let code='PROVIDER_UNAVAILABLE';

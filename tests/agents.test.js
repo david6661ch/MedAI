@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {agentModels,consentedModels,retryDelay,createRouter} from '../services/agentRouter.js';
+import {agentGuidance} from '../agents/orchestrator.js';
+const env={MEDAI_PROVIDER_POLICY_REVIEWED:'true',MEDAI_AGENT_MODE_APPROVED:'true',MEDAI_GROQ_TEXT_APPROVED:'true',GROQ_API_KEY:'fake'};
+const consent={agents:true,agentProviders:['Groq']};
+test('Agentes requieren aprobación y excluyen GPT y Claude',()=>{
+    assert.equal(agentModels({...env,MEDAI_AGENT_MODE_APPROVED:'false'}).length,0);
+    assert.ok(agentModels(env).every(x=>!/gpt|claude/i.test(x.model)));
+    assert.equal(consentedModels({agents:true,agentProviders:['Mistral']},env).length,0);
+});
+test('Dos agentes seleccionan y verifican fuentes de catálogo',async()=>{
+    let calls=0;
+    const routeFactory=()=>async(system,user,prefer)=>{calls++;return calls===1?{value:{ids:['sleep']},model:'qwen',provider:'Groq'}:{value:{approved:true},model:'llama',provider:'Groq'};};
+    const r=await agentGuidance('¿Por qué descansar por la noche?',consent,{env,routeFactory});
+    assert.equal(calls,2);assert.equal(r.generatedBy,'agents');assert.equal(r.sources[0].id,'sleep');assert.equal(r.models.length,2);assert.match(r.text,/Dormir favorece/);
+});
+test('Sin consentimiento o urgencia no hay llamadas',async()=>{
+    const routeFactory=()=>{throw Error('no debe llamar');};
+    assert.equal((await agentGuidance('No puedo respirar',consent,{env,routeFactory})).rule,'EMERGENCIA');
+    assert.equal((await agentGuidance('Vacunas',{}, {env,routeFactory})).generatedBy,'rules');
+});
+test('Referencias inventadas o rechazo del verificador no se presentan',async()=>{
+    const invalid=()=>async()=>({value:{ids:['inventado']},model:'qwen'});
+    assert.equal((await agentGuidance('Tema desconocido',consent,{env,routeFactory:invalid})).sources.length,0);
+    let n=0;const reject=()=>async()=>++n===1?{value:{ids:['sleep']},model:'qwen'}:{value:{approved:false}};
+    assert.match((await agentGuidance('Dormir',consent,{env,routeFactory:reject})).text,/No tengo esa información/);
+});
+test('Router usa otro proveedor aprobado ante cuota, sin reutilizar el bloqueado',async()=>{
+    const both={...env,MEDAI_MISTRAL_TEXT_APPROVED:'true',MISTRAL_API_KEY:'fake'};
+    const models=agentModels(both);let calls=[];
+    const fetcher=async(url,options)=>{calls.push(url);return url.includes('groq')?new Response('',{status:429,headers:{'retry-after':'30'}}):new Response(JSON.stringify({choices:[{message:{content:'{"approved":true}'}}]}));};
+    const route=createRouter(models,{fetcher,env:both,now:()=>1000});
+    const r=await route('verificar',{question:'ficticia'});
+    assert.equal(r.provider,'Mistral');assert.equal(calls.length,2);assert.equal(retryDelay('30'),30000);
+});

@@ -22,3 +22,9 @@ services:
         sync: false
       - key: MEDAI_GROQ_AUDIO_APPROVED
         sync: false
+      - key: MEDAI_AGENT_MODE_APPROVED
+        value: "false"
+      - key: MEDAI_GROQ_TEXT_APPROVED
+        value: "false"
+      - key: MEDAI_MISTRAL_TEXT_APPROVED
+        value: "false"

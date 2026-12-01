@@ -24,13 +24,17 @@ export function detectEmergency(question) {
     return urgent.some(word=>q.includes(word));
 }
 const source = (id,name,url,text) => Object.freeze({id,name,url,text});
-const catalog = Object.freeze({
+export const catalog = Object.freeze({
     emergency: source('emergency','MedlinePlus — Reconocimiento de emergencias médicas','https://medlineplus.gov/spanish/ency/article/001927.htm','Ante signos de emergencia, busca atención inmediata y llama al número local de emergencias.'),
     medicine: source('medicine','MedlinePlus — Seguridad con los medicamentos','https://medlineplus.gov/spanish/ency/patientinstructions/000766.htm','Es importante verificar el medicamento, la dosis prescrita y el horario con el profesional que lo indica o dispensa.'),
     prevention: source('prevention','MedlinePlus — Atención preventiva de la salud','https://medlineplus.gov/spanish/ency/article/001921.htm','La atención preventiva incluye promover estilos de vida saludables y revisiones para detectar problemas de salud.'),
     vaccines: source('vaccines','MedlinePlus — Vacunación','https://medlineplus.gov/spanish/vaccines.html','Las vacunas ayudan a proteger contra determinadas enfermedades; consulta el esquema que corresponda con un profesional.'),
     lifestyle: source('lifestyle','MedlinePlus — Vida saludable','https://medlineplus.gov/spanish/ency/article/002393.htm','Los hábitos de vida saludables, incluida la actividad física, pueden favorecer la salud y la calidad de vida.'),
-    nutrition: source('nutrition','MedlinePlus — Nutrición','https://medlineplus.gov/spanish/nutrition.html','Una alimentación saludable puede contribuir a reducir riesgos de algunas enfermedades crónicas.')
+    nutrition: source('nutrition','MedlinePlus — Nutrición','https://medlineplus.gov/spanish/nutrition.html','Una alimentación saludable puede contribuir a reducir riesgos de algunas enfermedades crónicas.'),
+    hypertension: source('hypertension','MedlinePlus — Presión arterial alta','https://medlineplus.gov/spanish/highbloodpressure.html','La hipertensión puede pasar inadvertida porque habitualmente no presenta síntomas. Su identificación requiere medir la presión arterial y una valoración profesional.'),
+    diabetes: source('diabetes','MedlinePlus — Diabetes','https://medlineplus.gov/spanish/diabetes.html','La diabetes implica una concentración excesiva de glucosa en la sangre. El organismo puede no producir insulina suficiente o no aprovecharla adecuadamente. El diagnóstico requiere valoración y pruebas clínicas.'),
+    sleep: source('sleep','MedlinePlus — Dormir bien','https://medlineplus.gov/spanish/healthysleep.html','Dormir favorece la concentración, la memoria y el funcionamiento del organismo. Las necesidades de sueño varían con la edad y el estado de salud; también importa su calidad.'),
+    anxiety: source('anxiety','MedlinePlus — Ansiedad','https://medlineplus.gov/spanish/anxiety.html','La ansiedad puede ser una reacción normal frente al estrés. Cuando persiste, empeora o afecta las actividades habituales, conviene buscar una valoración profesional.')
 });
 export function selectSources(question) {
     const q=normalized(question), out=[];
@@ -40,6 +44,10 @@ export function selectSources(question) {
     if(/vacun/.test(q))out.push(catalog.vaccines);
     if(/habitos|actividad fisica|ejercicio|vida saludable|bienestar/.test(q))out.push(catalog.lifestyle);
     if(/nutricion|alimentacion|comer/.test(q))out.push(catalog.nutrition);
+    if(/hipertension|presion arterial|tension arterial/.test(q))out.push(catalog.hypertension);
+    if(/diabet|glucosa/.test(q))out.push(catalog.diabetes);
+    if(/dormir|sueno|insomnio/.test(q))out.push(catalog.sleep);
+    if(/ansiedad|angustia/.test(q))out.push(catalog.anxiety);
     return out;
 }
 export function sourceNotice(sources = []) {
