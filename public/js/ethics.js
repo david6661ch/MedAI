@@ -235,7 +235,14 @@ const factRows = [
     ]
 ];
 const facets = Object.fromEntries(factRows.map(([id,topic,facet,heading,name,url,text])=>[id,Object.freeze({id,topic,facet,heading,name,url,text,reviewedAt:'2026-12-01'})]));
-export const catalog=Object.freeze({...baseCatalog,...facets});
+const commonFacts=Object.freeze({
+    fever:source('fever','MedlinePlus — Fiebre','https://medlineplus.gov/spanish/fever.html','La fiebre es un aumento de la temperatura corporal y suele ser una respuesta a una infección. Es un signo, no una enfermedad por sí misma. Su manejo depende de la causa.'),
+    fever_vaccines:source('fever_vaccines','MedlinePlus — Vacunación','https://medlineplus.gov/spanish/vaccines.html','No existe una vacuna para bajar la fiebre en general. Las vacunas previenen enfermedades específicas que pueden provocar fiebre; no son un tratamiento para una fiebre ya presente. Si te refieres a una enfermedad concreta, como la fiebre amarilla, es una consulta diferente.'),
+    vaccine_reaction:source('vaccine_reaction','MedlinePlus — Seguridad de las vacunas','https://medlineplus.gov/spanish/vaccinesafety.html','Algunas vacunas pueden provocar una elevación leve y transitoria de la temperatura. Si hay síntomas preocupantes tras vacunarse, consulta a un profesional.'),
+    fever_care:source('fever_care','MedlinePlus — Fiebre','https://medlineplus.gov/spanish/fever.html','La causa de la fiebre determina su manejo. Mantener una hidratación adecuada es importante; no se puede elegir un medicamento ni una dosis individual sin conocer el contexto clínico.'),
+    fever_yellow:source('fever_yellow','MedlinePlus — Fiebre amarilla','https://medlineplus.gov/spanish/yellowfever.html','La fiebre amarilla es una infección viral transmitida por mosquitos. Existe vacunación preventiva contra esta enfermedad específica. La indicación depende del riesgo de exposición y de las condiciones individuales; consulta a un profesional o servicio de vacunación.')
+});
+export const catalog=Object.freeze({...baseCatalog,...facets,...commonFacts});
 const topics = [
     ['hypertension',/hipertension|presion arterial alta|tension arterial alta|presion arterial|tension arterial/,['hypertension','hypertension_symptoms','hypertension_complications','hypertension_detection']],
     ['diabetes',/diabet|glucosa/,['diabetes','diabetes_types','diabetes_symptoms','diabetes_detection']],
@@ -258,7 +265,16 @@ const intents = [
 // Para temas reconocidos, exigir que se cubra la intención, en lugar de elegir
 // un párrafo genérico solo por compartir el nombre de la enfermedad.
 export function retrieveEvidence(question){
-    const q=normalized(question);
+    const q=normalized(question).replace(/\bcalentura\b|\btemperatura alta\b/g,'fiebre').replace(/\bvacunita\b/g,'vacuna');
+    if(/\bfiebre amarilla\b/.test(q))return {ids:['fever_yellow'],missing:[],topic:'fever_yellow'};
+    if(/\bfiebre\b/.test(q)&&!/\b(tifoidea|dengue|malaria|paludismo|reumatica|hemorragica|escarlatina|mediterranea|por garrapatas)\b/.test(q)){
+        if(/\b(dosis|cuantos? (mg|miligramos)|cuanto (tomar|debo tomar)|me (inyecto|tomo)|que (medicamento|pastilla) (tomar|debo)|debo (dejar|suspender|tomar))\b/.test(q))return {ids:[],missing:['valoración individual'],topic:'fever'};
+        if(/vacun/.test(q)){
+            const reaction=/despues de|tras |me vacun|causa.*fiebre|provoca.*fiebre|fiebre.*por.*vacun/.test(q);
+            return {ids:reaction?['vaccine_reaction','fever_care']:['fever_vaccines','fever','vaccine_reaction'],missing:[],topic:'fever'};
+        }
+        return {ids:['fever','fever_care'],missing:[],topic:'fever'};
+    }
     const matches=topics.filter(([,pattern])=>pattern.test(q));
     if(matches.length!==1)return null;
     const [topic,,defaults]=matches[0];

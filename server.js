@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { warmMedicalKnowledge } from './services/medicalKnowledge.js';
 import { loadEnvFile } from 'node:process';
 import { getProviders } from './services/providerConfig.js';
 import { publicMode, accessConfigured, listenHost } from './services/publicAccess.js';
@@ -57,6 +58,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         console.log(`MedAI escuchando en ${host}:${server.address().port} (${isPublic?'modo público protegido':'modo local'}).`);
         if(!isPublic)console.log(`MedAI disponible en ${url}`);
         console.log((!isPublic||accessConfigured())&&getProviders('transcribe').length ? 'Transcripción: configurada (conexión real aún sin probar).' : 'Transcripción: no habilitada. Ejecuta npm run setup:groq.');
+        if(isPublic)warmMedicalKnowledge();
         if (!isPublic && process.argv.includes('--open')) openBrowser(url);
     });
 }

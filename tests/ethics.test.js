@@ -47,3 +47,11 @@ test('Pregunta con varios aspectos y evidencia parcial',()=>{
 });
 
 test('Solicitud de contacto profesional se resuelve localmente sin inventar atención',()=>{const r=localGuidance('Necesito consultar con un profesional');assert.equal(r.rule,'CONTACTO_PROFESIONAL');assert.match(r.text,/WhatsApp/);assert.equal(r.sources.length,0);assert.equal(localGuidance('No puedo respirar, necesito consultar con un profesional').rule,'EMERGENCIA');assert.notEqual(localGuidance('No necesito consultar con un profesional').rule,'CONTACTO_PROFESIONAL');});
+
+test('Pregunta cotidiana corrige confusión de vacuna y fiebre',()=>{
+    for(const q of ['Que vacuna sirve para la fiebre?','q vacuna para la calentura','Hay vacuna para temperatura alta?']){
+        const r=localGuidance(q);assert.match(r.text,/No existe una vacuna para bajar la fiebre/);assert.ok(r.sources.length>=2);
+    }
+    assert.match(localGuidance('Vacuna para fiebre amarilla').text,/infección viral/);
+    assert.match(localGuidance('Fiebre después de una vacuna').text,/transitoria/);
+});
