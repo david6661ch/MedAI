@@ -92,3 +92,16 @@ test('Controles preventivos y riesgos tienen fuentes pertinentes',()=>{
     assert.match(r.text,/presión arterial/);assert.match(r.text,/colesterol/);assert.match(r.text,/no existe un intervalo universal/i);assert.ok(r.sources.some(s=>s.url.includes('minsalud.gov.co')));
     assert.match(localGuidance('¿Cuáles son los factores de riesgo para la salud?').text,/tabaquismo/);
 });
+
+test('Anatomía básica: huesos, componentes sanguíneos y tipos de tejidos',()=>{
+    assert.match(localGuidance('¿Cuántos huesos tiene el cuerpo humano?').text,/206 huesos/);
+    assert.match(localGuidance('¿De qué se compone la sangre?').text,/plasma/);
+    assert.match(localGuidance('¿Cuáles son los tipos de tejidos?').text,/epitelial/);
+    assert.doesNotMatch(localGuidance('Tengo dolor en los huesos').text,/206 huesos/);
+});
+test('Frecuencias de chequeo: ejemplos oficiales colombianos, sin universalizar',()=>{
+    const r=localGuidance('Cada cuánto debo hacerme controles médicos preventivos?');
+    assert.match(r.text,/no existe un intervalo universal/);
+    assert.match(r.text,/25 y 29 años/);assert.match(r.text,/50 a 69 años/);
+    assert.ok(r.sources.some(s=>s.url.includes('Cancer-de-cuello-uterino')));
+});

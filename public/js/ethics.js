@@ -242,6 +242,12 @@ const factRows = [
 ];
 const facets = Object.fromEntries(factRows.map(([id,topic,facet,heading,name,url,text])=>[id,Object.freeze({id,topic,facet,heading,name,url,text,reviewedAt:'2026-12-01'})]));
 const commonFacts=Object.freeze({
+    anatomy_bones:source("anatomy_bones","MedlinePlus — Anatomía esquelética","https://medlineplus.gov/spanish/ency/esp_imagepages/9065.htm","El esqueleto de un adulto tiene normalmente 206 huesos. Da soporte y forma al cuerpo, protege órganos y permite el movimiento en conjunto con músculos y articulaciones."),
+    anatomy_blood:source("anatomy_blood","MedlinePlus — Sangre","https://medlineplus.gov/spanish/blood.html","La sangre está compuesta por plasma (su parte líquida), glóbulos rojos, glóbulos blancos y plaquetas. Los glóbulos rojos transportan oxígeno, los blancos contribuyen a la defensa inmunitaria y las plaquetas intervienen en la coagulación."),
+    anatomy_tissues:source("anatomy_tissues","OpenStax — Tipos de tejidos","https://openstax.org/books/anatomy-and-physiology-2e/pages/4-1-types-of-tissues","Hay cuatro categorías principales de tejidos: epitelial, que recubre superficies y participa en secreción y absorción; conectivo, que sostiene y une estructuras; muscular, que genera movimiento mediante contracción; y nervioso, que recibe y transmite señales."),
+    checkups_cervical:source("checkups_cervical","MinSalud Colombia — Cáncer de cuello uterino","https://www.minsalud.gov.co/salud/publica/ssr/Paginas/Cancer-de-cuello-uterino.aspx","Ejemplo de tamización poblacional en Colombia: el Ministerio de Salud indica citología entre los 25 y 29 años cada tres años cuando los resultados son negativos, con criterios diferentes para otros grupos de edad y lugares de residencia."),
+    checkups_breast:source("checkups_breast","MinSalud Colombia — Cáncer de mama","https://www.minsalud.gov.co/salud/publica/ssr/paginas/cancer-de-mama.aspx","Otro ejemplo colombiano: mamografía cada dos años para mujeres de 50 a 69 años según la guía pública de MinSalud. Estos ejemplos son de detección preventiva, no de evaluación de síntomas; los antecedentes, resultados previos y riesgos pueden cambiar la indicación."),
+
     anatomy_structure:source("anatomy_structure","OpenStax — Organización del cuerpo humano","https://openstax.org/books/anatomy-and-physiology-2e/pages/1-2-structural-organization-of-the-human-body","El cuerpo humano se organiza en niveles: moléculas, células, tejidos, órganos, sistemas de órganos y organismo. Las células realizan funciones vitales; los tejidos agrupan células que cooperan y los órganos combinan tejidos para cumplir funciones específicas."),
     anatomy_chemistry:source("anatomy_chemistry","OpenStax — Componentes químicos del organismo","https://openstax.org/books/anatomy-and-physiology-2e/pages/2-chapter-review","El cuerpo contiene agua, sales minerales, proteínas, lípidos, carbohidratos y ácidos nucleicos. Las proteínas cumplen funciones estructurales y reguladoras; los lípidos forman membranas y almacenan energía; los carbohidratos aportan energía y los ácidos nucleicos participan en el almacenamiento y transmisión de información genética."),
     anatomy_water:source("anatomy_water","OpenStax — Líquidos corporales","https://openstax.org/books/anatomy-and-physiology-2e/pages/26-1-body-fluids-and-fluid-compartments","El agua se distribuye dentro y fuera de las células. Su proporción varía con la edad y la composición de los tejidos; no existe un porcentaje idéntico para todas las personas."),
@@ -304,6 +310,12 @@ export function retrieveEvidence(question){
     const anatomy=/\b(anatomia|fisiologia|cuerpo humano|organos|sistemas del cuerpo|tejidos|celulas|composicion corporal)\b/.test(q);
     const clinical=/\b(dolor|sintomas?|enfermedad|lesion|tratamiento|diagnostico|fiebre|cancer|tumor|infeccion|me duele|tengo|sangrado|medicamento)\b/.test(q);
     const educational=/\b(que es|que son|como funciona|como funcionan|para que sirve|para que sirven|funcion|funciones|de que esta hecho|de que se compone|como esta compuesto|como se compone|estructura|partes|composicion)\b/.test(q);
+    const basicAnatomy=educational||/\b(cuantos?|cuantas?|de que|que contiene|que componentes|cuales son)\b/.test(q);
+    if(!clinical&&!personalDecision&&basicAnatomy&&!/\b(analisis|examen|resultado|valor|nivel|fractura|hematocrito|hemoglobina)\b/.test(q)){
+        if(/\bhuesos\b/.test(q)&&/\b(cuantos|esqueleto|cuerpo humano|funcion|funciones|que son|para que sirven)\b/.test(q))return {ids:['anatomy_bones'],missing:[],topic:'anatomy'};
+        if(/\bsangre\b/.test(q)&&/\b(composicion|compuesta|compone|contiene|componentes|que es|funcion|funciones)\b/.test(q))return {ids:['anatomy_blood'],missing:[],topic:'anatomy'};
+        if(/\btejidos\b/.test(q)&&/\b(tipos|cuantos|cuales|clasificacion|funciones|que son)\b/.test(q))return {ids:['anatomy_tissues'],missing:[],topic:'anatomy'};
+    }
     if(!clinical&&educational){
         const organ=[['anatomy_heart',/\bcorazon\b/],['anatomy_lungs',/\bpulmon(?:es)?\b/],['anatomy_kidneys',/\brin(?:on|ones)\b/],['anatomy_brain',/\bcerebro\b/]].filter(([,p])=>p.test(q));
         if(organ.length)return {ids:organ.map(([id])=>id),missing:[],topic:'anatomy'};
@@ -314,7 +326,10 @@ export function retrieveEvidence(question){
     }
     const checks=/\b(chequeos?|controles? (?:de salud|medicos?|preventivos?)|revisiones? medicas?|examenes? (?:de rutina|preventivos?|de control)|atencion preventiva|pruebas? de deteccion)\b/.test(q);
     const disease=/\b(cancer|tumor|diabet\w*|hipertension|asma|anemia|hepatitis|vih|colesterol|glucosa|embarazo|fiebre|dolor|sintomas?|vacun\w*)\b/.test(q);
-    if(checks&&!disease&&!personalDecision)return {ids:['checkups_general','checkups_screening','checkups_frequency','checkups_colombia'],missing:[],topic:'preventive_checks'};
+    if(checks&&!disease&&!personalDecision){
+        const frequency=/frecuencia|cada cuanto|periodicidad|edades|segun la edad|por edad/.test(q);
+        return {ids:['checkups_general','checkups_screening','checkups_frequency','checkups_colombia',...(frequency?['checkups_cervical','checkups_breast']:[])],missing:[],topic:'preventive_checks'};
+    }
     if(/\b(factores? de riesgo|riesgos? para la salud|factores? que aumentan el riesgo)\b/.test(q)&&!disease&&!personalDecision&&!/\b(cardiovascular|infarto|derrame|osteoporosis|trombosis|renal|respiratoria|alzheimer|depresion|obesidad|sedentarismo|tabaco|alcohol)\b/.test(q))return {ids:['risk_general','risk_nonmodifiable'],missing:[],topic:'general_risk'};
     // Preguntas sobre calendarios, antecedentes y vacunación por edades.
     // No asumir el país ni convertir información poblacional en una indicación personal.
