@@ -19,12 +19,12 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: MEDAI_PROVIDER_POLICY_REVIEWED
-        sync: false
+        sync: true
       - key: MEDAI_GROQ_AUDIO_APPROVED
-        sync: false
+        sync: true
       - key: MEDAI_AGENT_MODE_APPROVED
-        value: "false"
+        value: true
       - key: MEDAI_GROQ_TEXT_APPROVED
-        value: "false"
+        value: true
       - key: MEDAI_MISTRAL_TEXT_APPROVED
         value: "false"
