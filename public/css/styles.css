@@ -547,3 +547,12 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
     .chat-panel .assistant-message { padding:12px; }
     .chat-panel .notice-toggle { min-height:32px; }
 }
+
+/* Consultas libres e historial voluntario. */
+.history-control { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; padding:5px 0; cursor:pointer; overflow-wrap:anywhere; }
+.history-control input { width:17px; height:17px; flex-shrink:0; accent-color:var(--accent); }
+.history-saved { font-size:12px; }
+.free-question label { display:block; margin:8px 0; }
+.free-question textarea { background:var(--surface); color:var(--text); border-color:var(--border); resize:vertical; min-height:90px; }
+.free-question textarea::placeholder { color:var(--muted); }
+.free-question .action-button { min-height:44px; }

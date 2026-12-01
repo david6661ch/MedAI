@@ -66,3 +66,11 @@ test('Calendario no confunde efectos secundarios, vacunas concretas ni urgencias
     assert.equal(localGuidance('No puedo respirar después de una vacuna').rule,'EMERGENCIA');
     assert.doesNotMatch(localGuidance('Calendario de la vacuna contra VPH').text,/país quieres consultar/);
 });
+
+test('Vocabulario médico no se confunde con decisiones educativas o solicitud de contacto',()=>{
+    assert.ok(!detectHighImpact('Qué incluye una evaluación médica').includes('educacion'));
+    assert.ok(!detectHighImpact('Cómo notar síntomas de la hipertensión').includes('educacion'));
+    assert.notEqual(localGuidance('Cuándo consultar con un médico por fiebre').rule,'CONTACTO_PROFESIONAL');
+    assert.equal(localGuidance('Necesito consultar con un profesional').rule,'CONTACTO_PROFESIONAL');
+    assert.match(localGuidance('Qué son los controles de salud').text,/atención preventiva/);
+});

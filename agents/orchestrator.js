@@ -16,7 +16,9 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
     if(['fever','fever_yellow','vaccination_schedule'].includes(plan?.topic))return fallback;
     if(plan&&plan.ids.length===0&&plan.missing.includes('valoración individual'))return fallback;
     // Recuperar solo documentos públicos; conservar consentimiento del proveedor.
-    if(!plan||plan.missing.length){
+    // Buscar documentación también cuando el catálogo reconoce un tema general:
+    // una consulta libre puede pedir un detalle que el fragmento fijo no cubre.
+    if(!plan||plan.missing.length||clean.trim().length>18){
         const dynamic=await knowledge(clean);
         if(dynamic.length){
             const draft=await draftGroundedAnswer(clean,dynamic,route);
@@ -29,7 +31,11 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
                 }
             }
             if(draft?.abstain)return abstain();
-            if(!fallback.sources.length)return abstain();
+            // Distinguir indisponibilidad del proveedor de falta real de evidencia.
+            if(!draft||!draft.abstain){
+                const code=route.failureCode?.()||'PROVIDER_FORMAT';
+                if(!fallback.sources.length)return {...abstain(),agentStatus:code,disclosure:'No se pudo elaborar o verificar una respuesta fundamentada. '+DISCLOSURE};
+            }
         }
     }
     const selection=await selectEvidence(clean,route);

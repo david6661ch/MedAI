@@ -17,7 +17,13 @@ const impact = {
 const urgent = ['no puedo respirar','dificultad para respirar','dolor de pecho','dolor en el pecho','perdida de conocimiento','inconsciente','sangrado abundante','hemorragia','sobredosis','convulsion','suicid','matarme','quitarme la vida'];
 export function detectHighImpact(question) {
     const q=normalized(question);
-    return Object.entries(impact).filter(([,words])=>words.some(word=>q.includes(word))).map(([key])=>key);
+    const domains=[];
+    if(impact.salud.some(word=>q.includes(word)))domains.push('salud');
+    // Evitar falsos positivos: "evaluación médica", "notar síntomas" y
+    // "sacar una cita" no son decisiones educativas.
+    if(/\b(mis notas|nota escolar|notas escolares|calificacion(?:es)?|expulsion escolar|expulsar (?:a |un |una )?(?:estudiante|alumno)|permanencia (?:escolar|academica)|evaluacion (?:escolar|academica)|beca(?:s)?|admision (?:universitaria|escolar))\b/.test(q))domains.push('educacion');
+    if(/\b(decision publica|subsidio(?:s)?|votacion|beneficio publico|servicio publico|dinero|prestamo(?:s)?|credito(?:s)?|empleo|despido)\b/.test(q))domains.push('publico');
+    return domains;
 }
 export function detectEmergency(question) {
     const q=normalized(question);
@@ -317,9 +323,9 @@ export function selectSources(question) {
     if(!detectEmergency(q)){const retrieved=retrieveEvidence(q);if(retrieved)return retrieved.ids.map(id=>catalog[id]);}
     if(detectEmergency(q))out.push(catalog.emergency);
     if(/medicament|farmac|dosis|pastill/.test(q))out.push(catalog.medicine);
-    if(/prevencion|preventiv|control de salud/.test(q))out.push(catalog.prevention);
+    if(/prevencion|preventiv|control(?:es)? de salud|chequeo(?:s)?|revision medica|examen(?:es)? de rutina/.test(q))out.push(catalog.prevention);
     if(/vacun/.test(q))out.push(catalog.vaccines);
-    if(/habitos|actividad fisica|ejercicio|vida saludable|bienestar/.test(q))out.push(catalog.lifestyle);
+    if(/habitos|actividad fisica|ejercicio|vida saludable|bienestar|cuidado cotidiano|rutina saludable/.test(q))out.push(catalog.lifestyle);
     if(/nutricion|alimentacion|comer/.test(q))out.push(catalog.nutrition);
     if(/hipertension|presion arterial|tension arterial/.test(q))out.push(catalog.hypertension);
     if(/diabet|glucosa/.test(q))out.push(catalog.diabetes);
@@ -341,6 +347,7 @@ export const CONTACT_URL='https://wa.me/573013264211';
 export function wantsProfessional(question){
     const q=normalized(question);
     if(/\b(no (necesito|quiero|deseo)|sin (consultar|contactar))\b/.test(q))return false;
+    if(/\b(cuando|por que|en que casos|que hace|que es|que examenes|que pruebas|que informacion)\b/.test(q)&&!/\b(whatsapp|contacto|agendar|pedir cita)\b/.test(q))return false;
     return /\b(consultar|contactar|hablar|comunicarme|cita|agendar|pedir turno|necesito|quiero|busco|ver|ir)\b/.test(q)&&/\b(profesional(?: de (?:la )?salud)?|medic[oa]|doctor[ae]?|especialista|psicolog[oa]|consulta medica)\b/.test(q)||/\b(whatsapp|contacto medico|contacto profesional)\b/.test(q);
 }
 export function localGuidance(question) {

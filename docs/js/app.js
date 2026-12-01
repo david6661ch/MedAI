@@ -1,4 +1,5 @@
 import { API_BASE } from './api-config.js';
+import { historyPreferences, setHistoryPreference, readHistory, recordHistory } from './historyStore.js';
 import { prepareAudio, audioMime, audioExtension, sniffAudio, recorderFormats, fetchWithTimeout } from './audio.js';
 import { redactPersonalData, localGuidance, safeRevision, POLICY_VERSION, sourceNotice, DISCLOSURE, CONTACT_URL, retrieveEvidence } from './ethics.js';
 
@@ -23,7 +24,7 @@ const save = (key, value) => {
     try { localStorage.setItem('medai:' + key, JSON.stringify(value)); return true; }
     catch { return false; }
 };
-const prefs = () => ({ theme: 'Oscuro', history: false, ...read('prefs', {}) });
+const prefs = () => historyPreferences(localStorage);
 const list = key => { const value = read(key, []); return Array.isArray(value) ? value : []; };
 // Depurar identificadores detectables de registros antiguos sin transmitirlos.
 for(const key of ['history','goals']){
@@ -98,10 +99,25 @@ function localRevision(value) {
 }
 function queue(text) {
     if (!text.trim()) { show('Escribe una consulta primero.'); return; }
+    if(text.length>12000)return show('La consulta supera 12.000 caracteres.');
     try {
+        // Transferencia de un borrador, nunca envío automático ni persistencia en URL.
         sessionStorage.setItem('medai:draft', redactPersonalData(text));
         location.href = home;
     } catch { show('No se pudo transferir el borrador. Copia el texto y abre Chat.'); }
+}
+function changeHistory(enabled){
+    if(enabled&&!prefs().history&&!confirm('¿Guardar las consultas y respuestas de esta demo en este navegador? Pueden contener información sensible; utiliza solo casos ficticios. Puedes desactivar y borrar el historial en cualquier momento.'))return false;
+    if(!setHistoryPreference(localStorage,enabled)){show('No se pudo guardar la preferencia de historial.');return false;}
+    show(enabled?'Historial activado en este navegador.':'Historial desactivado. No se guardarán consultas nuevas.');return true;
+}
+function historyControl(onChange=()=>{}){
+    const wrap=node('label',undefined,'history-control');const check=node('input');check.type='checkbox';check.checked=prefs().history;
+    wrap.append(check,node('span','Guardar consultas en este navegador (opcional)'));
+    check.addEventListener('change',()=>{changeHistory(check.checked);check.checked=prefs().history;onChange();});
+    window.addEventListener('pageshow',()=>{check.checked=prefs().history;});
+    window.addEventListener('storage',()=>{check.checked=prefs().history;onChange();});
+    return {wrap,check};
 }
 function copy(text) {
     return navigator.clipboard?.writeText(text).then(() => show('Texto copiado.'), () => show('No se pudo copiar. Selecciona el texto manualmente.')) ?? Promise.resolve(show('Portapapeles no disponible.'));
@@ -322,6 +338,9 @@ function reviseUI() {
     mic.setAttribute('aria-pressed','false');mic.addEventListener('click',toggleRecording);
     tools.append(record);
     const chatStatus=node('p','','app-status');chatStatus.setAttribute('role','status');
+    const history=historyControl();
+    // Visible sin abrir Configuración. La decisión sigue siendo voluntaria.
+    composer.append(history.wrap);
     // Mantener el estado de voz y errores junto a la barra persistente.
     composer.prepend(status);
     const options=node('details',undefined,'chat-options');options.append(node('summary','Opciones de audio y privacidad'),tools,info);
@@ -431,6 +450,11 @@ function reviseUI() {
             input.value=question;input.dispatchEvent(new Event('input'));
             return show('Se ocultaron correos, celulares o documentos detectados. Revisa otros datos personales y pulsa Enviar nuevamente.');
         }
+        if(!prefs().historyChoice){
+            const enabled=confirm('¿Quieres guardar tus consultas y respuestas ficticias en el historial de este navegador? Aceptar guarda localmente; Cancelar continúa sin guardar. Puedes cambiarlo después.');
+            if(!setHistoryPreference(localStorage,enabled))show('No se pudo guardar la preferencia de historial.');
+            history.check.checked=prefs().history;
+        }
         let result=localGuidance(question);
         composer.closest('.main-panel')?.classList.add('has-conversation');
         show('');
@@ -461,12 +485,14 @@ function reviseUI() {
         if(result.generatedBy==='agents')show('');else if(agentMessages[result.agentStatus])show(agentMessages[result.agentStatus]+' Se presenta orientación de respaldo.');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
         const answer=bubble('MedAI',result.text,result);
         if(!result.domains.some(d=>d!=='salud'))appendFollowup(answer,result,question);
-        if(prefs().history&&!save('history',[{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure},...list('history')].slice(0,100)))show('No se pudo guardar el historial.');
+        const saved=recordHistory(localStorage,{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure,generatedBy:result.generatedBy});
+        if(saved==='error')show('No se pudo guardar el historial.');
+        if(saved==='saved')answer.append(node('p','Guardado en Historial.','muted-copy history-saved'));
         chatStatus.textContent=result.rule==='CONTACTO_PROFESIONAL'?'Canal de contacto disponible.':result.generatedBy==='agents'?'Respuesta con selección y verificación de agentes.':'Orientación mediante reglas locales o respaldo de seguridad.';
     }
     send.addEventListener('click',submit);
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});
-    try{const draft=sessionStorage.getItem('medai:draft');if(draft){sessionStorage.removeItem('medai:draft');transcript(draft);}}catch{}
+    try{const draft=sessionStorage.getItem('medai:draft');if(draft){sessionStorage.removeItem('medai:draft');input.value=redactPersonalData(draft);input.dispatchEvent(new Event('input'));input.focus();show('Consulta preparada. Puedes editarla y pulsar Enviar.');}}catch{}
     window.addEventListener('pagehide',()=>{leaving=true;clearAudio();recognition?.abort();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());});
     window.addEventListener('pageshow',()=>{leaving=false;});
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording&&recorder?.state==='recording')recorder.stop();});
@@ -481,6 +507,18 @@ function activate(id, handler, text) {
 }
 const v=id=>$(id)?.value?.trim()??'';
 function sections(){
+    // Consultas propias disponibles en todas las secciones de información.
+    const page=location.pathname.replace(/\/$/,'').split('/').pop().replace(/\.html$/,'');
+    const examples={prevencion:'¿Qué chequeos de salud se suelen realizar en adultos?',bienestar:'¿Cómo influye el estrés en el descanso?',habitos:'¿Por qué es importante la actividad física?',educacion:'¿Cómo funciona el sistema inmunitario?',medicamentos:'¿Qué diferencia hay entre un analgésico y un antibiótico?',sintomas:'¿Qué puede significar un dolor de cabeza en general?',orientacion:'¿Qué información debo preparar para una consulta médica?'};
+    if(Object.hasOwn(examples,page)){
+        const panel=node('section',undefined,'content-panel free-question');
+        panel.append(node('h2','Haz tu propia pregunta'),node('p','Escribe una consulta relacionada con esta sección. Se abrirá el chat con tu texto editable y podrás enviarlo a los agentes autorizados. Utiliza información ficticia.','section-description'));
+        const label=node('label','Tu pregunta');label.htmlFor='section-question';
+        const field=node('textarea',undefined,'form-control');field.id='section-question';field.rows=3;field.maxLength=12000;field.placeholder=examples[page];
+        panel.append(label,field,button('Abrir consulta en Chat',()=>queue(field.value),'action-button'));
+        field.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();queue(field.value);}});
+        document.querySelector('.page-heading')?.after(panel);
+    }
     activate('sintoma',()=>{if(!v('sintoma'))return show('Describe lo que sientes.');queue('Síntomas: '+v('sintoma')+'\nDuración: '+v('duracion')+'\nIntensidad: '+v('intensidad')+'\nSolicito orientación general, no un diagnóstico.');},'Preparar consulta');
     activate('medicamento',()=>{if(!v('medicamento'))return show('Escribe el nombre del medicamento.');queue('Información general y precauciones del medicamento '+v('medicamento')+'. No indicar cambios de tratamiento ni dosis personalizadas.');},'Consultar medicamento');
     activate('pregunta',()=>{if(!v('pregunta'))return show('Escribe tu pregunta.');queue('Tema: '+v('tema-consulta')+'\n'+v('pregunta'));},'Preparar orientación');
@@ -510,13 +548,14 @@ function sections(){
     if($('buscar')){
         const heading=document.querySelector('.page-heading p');if(heading)heading.textContent='Busca y revisa las conversaciones guardadas con tu autorización.';
         const section=$('buscar').closest('.content-panel');section.querySelector('.empty-state')?.remove();section.querySelector('.demo-label')?.remove();$('buscar').disabled=false;
-        section.querySelector('.section-description').textContent='Historial local opcional. Actívalo en Configuración; puedes borrar los datos en cualquier momento.';
-        const output=node('div',undefined,'saved-items');section.append(output);
+        section.querySelector('.section-description').textContent='Historial local opcional: solo en este navegador y dirección web. No se comparte entre dispositivos. Las consultas anteriores a la activación no pueden recuperarse.';
+        const output=node('div',undefined,'saved-items');
+        const control=historyControl(()=>render());section.append(control.wrap,button('Borrar historial',()=>{if(confirm('¿Eliminar todas las consultas guardadas en este navegador? No se borrarán tus favoritos.')){if(save('history',[])){render();show('Historial eliminado.');}else show('No se pudo borrar el historial.');}},'small-action'),output);
         function render(){output.replaceChildren();const q=v('buscar').toLocaleLowerCase('es');
-            for(const item of list('history').filter(x=>(x.question+' '+x.answer).toLocaleLowerCase('es').includes(q))){
-                const card=node('details',undefined,'saved-row');card.append(node('summary',item.question.slice(0,120)),node('p',item.question),node('p',item.answer),node('p',item.disclosure||'Respuesta anterior: no se verificaron sus fuentes.','muted-copy'),node('p','Regla: '+(item.rule||'no registrada')+' · '+sourceNotice(Array.isArray(item.sources)?item.sources:[]),'muted-copy'),button('Copiar respuesta',()=>copy(item.answer+'\n\n'+(item.disclosure||'Respuesta anterior sin fuentes verificadas.')+'\n'+sourceNotice(Array.isArray(item.sources)?item.sources:[])),'small-action'),button('Eliminar',()=>{if(save('history',list('history').filter(x=>x.id!==item.id)))render();},'small-action'));output.append(card);
-            }if(!output.children.length)output.append(node('p','No hay conversaciones que coincidan.','muted-copy'));}
-        $('buscar').addEventListener('input',render);render();
+            for(const item of readHistory(localStorage).filter(x=>(x.question+' '+x.answer).toLocaleLowerCase('es').includes(q))){
+                const card=node('details',undefined,'saved-row');card.append(node('summary',item.question.slice(0,120)),node('p',item.date?new Date(item.date).toLocaleString('es-CO'):'Fecha no registrada','muted-copy'),node('p',item.question),node('p',item.answer),node('p',item.disclosure||'Respuesta anterior: no se verificaron sus fuentes.','muted-copy'),node('p','Regla: '+(item.rule||'no registrada')+' · '+sourceNotice(Array.isArray(item.sources)?item.sources:[]),'muted-copy'),button('Copiar respuesta',()=>copy(item.answer+'\n\n'+(item.disclosure||'Respuesta anterior sin fuentes verificadas.')+'\n'+sourceNotice(Array.isArray(item.sources)?item.sources:[])),'small-action'),button('Eliminar',()=>{if(save('history',list('history').filter(x=>x.id!==item.id)))render();},'small-action'));output.append(card);
+            }if(!output.children.length)output.append(node('p',q?'No hay conversaciones que coincidan.':prefs().history?'Todavía no hay consultas guardadas. Envía una pregunta desde Chat.':'El historial está desactivado. Actívalo arriba para guardar las próximas consultas.','muted-copy'));}
+        $('buscar').addEventListener('input',render);window.addEventListener('pageshow',render);render();
     }
     if(document.querySelector('h1')?.textContent==='Favoritos'){
         const section=document.querySelector('.content-panel');section.querySelector('.empty-state')?.remove();section.querySelector('.section-description').textContent='Temas guardados en este navegador.';
@@ -532,14 +571,14 @@ function sections(){
         const field=$('notificaciones').closest('.field');field.querySelector('label').textContent='Guardar historial de consultas en este navegador (opcional)';
         const opt=$('notificaciones');opt.disabled=false;opt.value=prefs().history?'Activadas':'Desactivadas';
         const action=s.querySelector('.action-button');action.disabled=false;action.textContent='Guardar preferencias';
-        action.addEventListener('click',()=>{if(opt.value==='Activadas'&&!prefs().history&&!confirm('El historial puede contener datos sensibles y quedará en este dispositivo. ¿Activar?')){opt.value='Desactivadas';return;}if(save('prefs',{theme:v('tema'),history:opt.value==='Activadas'})){applyTheme();show('Preferencias guardadas.');}else show('No se pudo guardar.');});
+        action.addEventListener('click',()=>{if(opt.value==='Activadas'&&!prefs().history&&!confirm('El historial puede contener datos sensibles y quedará en este dispositivo. ¿Activar?')){opt.value='Desactivadas';return;}if(save('prefs',{...prefs(),theme:v('tema'),history:opt.value==='Activadas',historyChoice:true})){applyTheme();show('Preferencias guardadas.');}else show('No se pudo guardar.');});
         const privacy=s.nextElementSibling;privacy.querySelector('.section-description').textContent='No hay cuentas. Las preferencias, favoritos y objetivos son locales; el historial solo se guarda si lo activas.';
         privacy.querySelector('.muted-copy').textContent='Borra los datos locales si compartes este dispositivo. Los servicios API externos pueden aplicar sus propias políticas.';
         privacy.append(button('Borrar datos locales',()=>{if(confirm('¿Borrar historial, favoritos, objetivos y preferencias de MedAI?')){try{for(const key of ['prefs','history','goals','favorites'])localStorage.removeItem('medai:'+key);sessionStorage.removeItem('medai:draft');location.reload();}catch{show('No se pudieron borrar los datos.');}}}));
     }
     if(document.querySelector('h1')?.textContent==='Ayuda'){
         const items=document.querySelectorAll('.faq-list details p');
-        if(items.length>=3){items[0].textContent='MedAI ofrece orientación general mediante reglas locales y fuentes revisadas. La generación clínica mediante modelos permanece bloqueada.';items[1].textContent='No. MedAI no sustituye una valoración profesional. Busca atención médica ante una emergencia.';items[2].textContent='El historial está desactivado por defecto. Los objetivos y favoritos son locales; los proveedores externos reciben información únicamente al usar sus funciones. Puedes borrar los datos locales en Configuración.';}
+        if(items.length>=3){items[0].textContent='MedAI ofrece orientación educativa mediante reglas locales y agentes autorizados con documentación de salud. No diagnostica ni prescribe tratamientos.';items[1].textContent='No. MedAI no sustituye una valoración profesional. Busca atención médica ante una emergencia.';items[2].textContent='El historial está desactivado por defecto. Los objetivos y favoritos son locales; los proveedores externos reciben información únicamente al usar sus funciones. Puedes borrar los datos locales en Configuración.';}
     }
     if($('correo-soporte')){
         const form=$('correo-soporte').closest('form');form.querySelector('fieldset').disabled=false;

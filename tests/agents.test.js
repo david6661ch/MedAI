@@ -93,3 +93,9 @@ test('Se permite una respuesta educativa parcial respaldada sin recomendar decis
     const r=await agentGuidance('Como saber si tengo migraña',consent,{env,knowledge:async()=>records,routeFactory});
     assert.equal(r.generatedBy,'agents');assert.match(r.text,/No puedo determinar si es tu caso/);
 });
+
+test('Consulta libre de prevención busca evidencia dinámica aunque haya un fragmento general',async()=>{
+    const records=[{id:'nlm_201',name:'MedlinePlus — Chequeos médicos',url:'https://medlineplus.gov/spanish/healthcheckup.html',text:'Los chequeos pueden incluir pruebas de detección según la edad y los factores de riesgo.'}];let calls=0;
+    const r=await agentGuidance('Qué chequeos de salud se suelen realizar en adultos',consent,{env,knowledge:async()=>records,routeFactory:()=>async()=>++calls===1?{value:{answer:'Los chequeos pueden incluir pruebas de detección adaptadas a la edad y los factores de riesgo [1].',ids:['nlm_201']},model:'qwen',provider:'Groq'}:{value:{approved:true},model:'qwen',provider:'Groq'}});
+    assert.equal(r.generatedBy,'agents');assert.equal(r.sources[0].id,'nlm_201');assert.equal(calls,2);
+});

@@ -33,7 +33,7 @@ export function createRouter(models,{fetcher=fetch,env=process.env,now=Date.now}
     const blocked=new Set();
     const unavailable=new Set();
     let lastCode='PROVIDER_UNAVAILABLE';
-    async function route(system,user,preferDifferent=''){
+    async function route(system,user,preferDifferent='',{maxTokens=512}={}){
         const previous=models.find(m=>m.model===preferDifferent);
         // Prefer independent approved providers; if unavailable, reuse the working model
         // for a separate verification call before trying unverified same-provider models.
@@ -50,7 +50,7 @@ export function createRouter(models,{fetcher=fetch,env=process.env,now=Date.now}
                 const response=await fetcher(spec.url,{
                     method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
                     headers:{Authorization:'Bearer '+env[spec.key],'Content-Type':'application/json',Accept:'application/json'},
-                    body:JSON.stringify({model:spec.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(user)}],temperature:0,response_format:{type:'json_object'},...(spec.provider==='Groq'?{max_completion_tokens:512,...(spec.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}:{max_tokens:512})})
+                    body:JSON.stringify({model:spec.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(user)}],temperature:0,response_format:{type:'json_object'},...(spec.provider==='Groq'?{max_completion_tokens:Math.min(900,Math.max(128,maxTokens)),...(spec.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}:{max_tokens:Math.min(900,Math.max(128,maxTokens))})})
                 });
                 if(!response.ok){
                     lastCode=({400:'PROVIDER_MODEL',401:'PROVIDER_KEY',402:'PROVIDER_QUOTA',403:'PROVIDER_FORBIDDEN',404:'PROVIDER_MODEL',429:'PROVIDER_QUOTA'})[response.status]||'PROVIDER_UNAVAILABLE';

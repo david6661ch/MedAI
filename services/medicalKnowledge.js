@@ -10,6 +10,17 @@ const plain=s=>String(s??'').replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const stop=new Set('que cual cuales como cuando donde quien quienes por para porque del las los una uno unos unas con sin sobre entre este esta esto ese esa sus mis tus tiene tienen tengo tener hace hacer puede pueden puedo sirve sirven ayuda ayudan quiero saber informacion informame dime explica explicame enfermedad enfermedades salud medico medica sintomas sintoma tratamiento tratamientos causas causa prevenir prevencion consecuencias tipos diferencia es son se si me te le mi tu su de a y o en el la al un lo no mas muy'.split(' '));
 const words=s=>[...new Set((norm(s).match(/[\p{L}\p{N}]+/gu)||[]).filter(w=>w.length>=3&&!stop.has(w)).map(w=>w.replace(/(?:ciones)$/,'cion').replace(/(?:es|s)$/,'')))];
+const aliases=[
+    [/\b(chequeos?|controles? de salud|revisiones? medicas?|examenes? de rutina|examenes? preventivos?|control medico)\b/,'chequeos medicos examenes de deteccion salud preventiva'],
+    [/\b(factores? de riesgo|como evitar enfermar|como cuidarme)\b/,'prevencion deteccion salud'],
+    [/\b(cuidado cotidiano|rutinas? saludables?|habitos? saludables?|vida sana)\b/,'vida saludable nutricion actividad fisica'],
+    [/\b(bienestar emocional|estres|nervios)\b/,'estres salud mental'],
+    [/\b(descanso|dormir mal|no dormir)\b/,'sueno dormir insomnio'],
+    [/\b(defensas|sistema inmunitario|sistema inmune)\b/,'sistema inmunologico inmunidad'],
+    [/\b(gripe|gripa)\b/,'influenza gripe'],
+    [/\b(analgesicos?|calmantes?)\b/,'analgesicos dolor'],
+    [/\b(calendario de vacunacion|esquema de vacunacion|vacunacion|vacunas)\b/,'vacunas inmunizacion']
+];
 const attr=(s,n)=>plain(s.match(new RegExp('\\b'+n+'="([^"]*)"'))?.[1]||'');
 const tag=(s,n)=>[...s.matchAll(new RegExp('<'+n+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+n+'>','g'))].map(m=>plain(m[1]));
 export function parseHealthTopics(xml){
@@ -29,13 +40,22 @@ export function parseHealthTopics(xml){
 export function rankHealthTopics(question,records,max=4){
     const qwords=words(question),q=' '+norm(question).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';
     if(!qwords.length)return [];
+    const expanded=words(aliases.filter(([pattern])=>pattern.test(q)).map(([,terms])=>terms).join(' '));
+    const generic=new Set(['salud','vida','factor','riesgo','cuidado','control','medico','medic','adulto','adult','nino','persona','examen','deteccion','dia','informacion','general','cuerpo','mejor','importante','ayudar','evitar','pued','necesito','debo','tomar','tener']);
+    const specific=qwords.filter(w=>!generic.has(w));
     const ranked=records.map(r=>{
         const exact=[r.title,...r.synonyms].some(s=>s.length>=4&&q.includes(' '+norm(s).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' '));
-        const hits=qwords.filter(w=>r.terms.includes(w)).length;
-        return {r,score:(exact?12:0)+hits*4+hits/Math.max(r.terms.length,1),hits,exact};
-    }).filter(x=>x.exact||x.hits>=1).sort((a,b)=>b.score-a.score);
+        const titleHits=specific.filter(w=>r.terms.includes(w)).length;
+        const aliasHits=expanded.filter(w=>r.terms.includes(w)&&!generic.has(w)).length;
+        const bodyTerms=words(r.text);
+        const bodyHits=specific.filter(w=>bodyTerms.includes(w)).length;
+        // El título y los sinónimos pesan más que el texto. Para encontrar por
+        // contenido se requieren al menos dos términos específicos coincidentes.
+        const score=(exact?16:0)+titleHits*7+aliasHits*3+(bodyHits>=2?bodyHits*1.5:0);
+        return {r,score,relevant:exact||titleHits>0||aliasHits>=1||bodyHits>=2};
+    }).filter(x=>x.relevant).sort((a,b)=>b.score-a.score);
     if(!ranked.length)return [];
-    return ranked.filter(x=>x.score>=Math.max(4,ranked[0].score*.35)).slice(0,max).map(x=>x.r);
+    return ranked.filter(x=>x.score>=Math.max(3,ranked[0].score*.35)).slice(0,max).map(x=>x.r);
 }
 async function limitedText(url,fetcher,max,ms){
     const response=await fetcher(url,{redirect:'error',signal:AbortSignal.timeout(ms)});

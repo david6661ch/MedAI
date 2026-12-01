@@ -15,6 +15,7 @@ const assets = [
     'js/app.js',
     'js/audio.js',
     'js/ethics.js',
+    'js/historyStore.js',
     'js/api-config.js'
 ];
 const navigation = {
