@@ -55,3 +55,18 @@ test('Render sin código: health check operativo, POST y proveedores bloqueados'
         assert.equal(post.status,503);
     }finally{for(const k of keys){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}await new Promise(r=>server.close(r));}
 });
+
+test('Render admite Pages y su propio origen HTTPS sin permitir otros sitios',async()=>{
+    const keys=['RENDER','RENDER_EXTERNAL_URL','MEDAI_ALLOWED_ORIGINS'];
+    const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+    process.env.RENDER='true';process.env.RENDER_EXTERNAL_URL='https://medai-gn2v.onrender.com';delete process.env.MEDAI_ALLOWED_ORIGINS;
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    const base='http://127.0.0.1:'+server.address().port;
+    try{
+        for(const origin of ['https://david6661ch.github.io','https://medai-gn2v.onrender.com']){
+            const response=await fetch(base+'/api/status',{headers:{Origin:origin}});
+            assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),origin);
+        }
+        assert.equal((await fetch(base+'/api/status',{headers:{Origin:'https://otro.example'}})).status,403);
+    }finally{for(const k of keys){if(previous[k]===undefined)delete process.env[k];else process.env[k]=previous[k];}await new Promise(r=>server.close(r));}
+});

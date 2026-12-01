@@ -18,7 +18,14 @@ const configured = getProviders;
 function allowedOrigin(req) {
     const origin = req.headers.origin;
     if (!origin) return true;
-    if(publicMode())return (process.env.MEDAI_ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).includes(origin);
+    if(publicMode()){
+        const allowed=(process.env.MEDAI_ALLOWED_ORIGINS||'https://david6661ch.github.io').split(',').map(s=>s.trim());
+        // Permitir la propia interfaz HTTPS de Render sin confiar en el Host de la petición.
+        if(process.env.RENDER==='true'&&process.env.RENDER_EXTERNAL_URL){
+            try{const url=new URL(process.env.RENDER_EXTERNAL_URL);if(url.protocol==='https:')allowed.push(url.origin);}catch{}
+        }
+        return allowed.includes(origin);
+    }
     const same = ['http://127.0.0.1','http://localhost','http://[::1]'].some(host => {
         try { const u=new URL(origin);return u.origin===origin&&u.protocol+'//'+u.hostname===host; } catch{return false;}
     });

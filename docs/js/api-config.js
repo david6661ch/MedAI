@@ -1,3 +1,2 @@
-// URL HTTPS de tu backend MedAI (sin /api). Vacío: solo backend local; Pages funciona sin API.
-// No incluir claves privadas ni tokens en este archivo público.
-export const API_BASE = '';
+// Origen HTTPS de MedAI en Render, verificado. No incluir secretos ni tokens.
+export const API_BASE = 'https://medai-gn2v.onrender.com';
