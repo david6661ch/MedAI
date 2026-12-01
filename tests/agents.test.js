@@ -81,3 +81,15 @@ test('No se consulta la red para fiebre y vacunas reconocidas',async()=>{
     const r=await agentGuidance('Que vacuna sirve para la fiebre?',consent,{env,knowledge:()=>{throw Error('no debe descargar');},routeFactory:()=>()=>{throw Error('no debe llamar');}});
     assert.match(r.text,/No existe una vacuna para bajar la fiebre/);assert.ok(r.sources.length>=2);
 });
+
+test('Esquema general no se rechaza por pronombres personales ni consume solicitudes externas',async()=>{
+    const r=await agentGuidance('Qué vacunas debo tener desde mi nacimiento hasta hoy?',consent,{env,knowledge:()=>{throw Error('no debe descargar');},routeFactory:()=>()=>{throw Error('no debe llamar');}});
+    assert.match(r.text,/vacunación cambia según el país/);assert.match(r.text,/carne|carné/);assert.ok(r.sources.length>=3);
+});
+test('Se permite una respuesta educativa parcial respaldada sin recomendar decisiones individuales',async()=>{
+    const records=[{id:'nlm_1',name:'MedlinePlus — Migraña',url:'https://medlineplus.gov/spanish/migraine.html',text:'La migraña es un tipo de dolor de cabeza.'}];
+    let n=0;
+    const routeFactory=()=>async(system,user)=>{n++;if(n===1){assert.match(system,/parte educativa/);return {value:{answer:'La migraña es un tipo de dolor de cabeza [1]. No puedo determinar si es tu caso. ¿Buscas una explicación general?',ids:['nlm_1']},provider:'Groq',model:'qwen'};}assert.match(system,/pregunta aclaratoria/);return {value:{approved:true},provider:'Groq',model:'qwen'};};
+    const r=await agentGuidance('Como saber si tengo migraña',consent,{env,knowledge:async()=>records,routeFactory});
+    assert.equal(r.generatedBy,'agents');assert.match(r.text,/No puedo determinar si es tu caso/);
+});

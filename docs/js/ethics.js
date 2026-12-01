@@ -236,6 +236,12 @@ const factRows = [
 ];
 const facets = Object.fromEntries(factRows.map(([id,topic,facet,heading,name,url,text])=>[id,Object.freeze({id,topic,facet,heading,name,url,text,reviewedAt:'2026-12-01'})]));
 const commonFacts=Object.freeze({
+    vaccination_overview:source('vaccination_overview','MinSalud Colombia — Vacunación durante el curso de vida','https://vacunacion.minsalud.gov.co/curso-de-vida','El esquema de vacunación cambia según el país, la etapa de vida, los antecedentes y los factores de riesgo. Como ejemplo, el Programa Ampliado de Inmunizaciones (PAI) de Colombia contempla vacunas desde el nacimiento hasta la edad adulta.'),
+    vaccination_childhood:source('vaccination_childhood','MinSalud Colombia — Esquema para menores de 6 años','https://vacunacion.minsalud.gov.co/EV/Paginas/ninos-y-ninas-menores-de-6-anos.aspx','Al nacer: el esquema colombiano incluye BCG, que protege frente a formas graves de tuberculosis, y hepatitis B. Durante los primeros años se incluyen, entre otras, vacunas contra poliomielitis, difteria, tétanos, tosferina, Haemophilus influenzae tipo b, rotavirus, neumococo, sarampión, rubéola, paperas, hepatitis A y varicela. Hay dosis y refuerzos en distintas edades; revisa el calendario oficial.'),
+    vaccination_adolescence:source('vaccination_adolescence','MinSalud Colombia — Vacunación contra VPH','https://vacunacion.minsalud.gov.co/EV/Paginas/vacunacion-contra-vph.aspx','Durante la niñez y adolescencia: el programa colombiano incluye vacunación contra el virus del papiloma humano (VPH) entre los 9 y 17 años para niñas y niños. Las condiciones individuales pueden modificar el esquema.'),
+    vaccination_adults:source('vaccination_adults','MinSalud Colombia — Vacunación durante el curso de vida','https://vacunacion.minsalud.gov.co/curso-de-vida','En la adultez se revisan los esquemas incompletos y las vacunas correspondientes a la edad y al riesgo. Por ejemplo, el PAI contempla vacunación contra influenza para personas mayores y otros grupos priorizados, así como indicaciones específicas para gestantes y viajeros. No todas las personas requieren las mismas vacunas o refuerzos.'),
+    vaccination_records:source('vaccination_records','MinSalud Colombia — Registro de vacunación','https://vacunacion.minsalud.gov.co/Vacunas/Paginas/registro-de-la-vacunacion.aspx','Para identificar vacunas pendientes, el personal de vacunación debe revisar el carné y los registros disponibles. En Colombia puedes solicitar una copia en la institución que aplicó las vacunas y consultar el portal oficial Mi Vacuna. Si faltan registros, un profesional determina cómo completar el esquema según la edad y el riesgo.'),
+
     fever:source('fever','MedlinePlus — Fiebre','https://medlineplus.gov/spanish/fever.html','La fiebre es un aumento de la temperatura corporal y suele ser una respuesta a una infección. Es un signo, no una enfermedad por sí misma. Su manejo depende de la causa.'),
     fever_vaccines:source('fever_vaccines','MedlinePlus — Vacunación','https://medlineplus.gov/spanish/vaccines.html','No existe una vacuna para bajar la fiebre en general. Las vacunas previenen enfermedades específicas que pueden provocar fiebre; no son un tratamiento para una fiebre ya presente. Si te refieres a una enfermedad concreta, como la fiebre amarilla, es una consulta diferente.'),
     vaccine_reaction:source('vaccine_reaction','MedlinePlus — Seguridad de las vacunas','https://medlineplus.gov/spanish/vaccinesafety.html','Algunas vacunas pueden provocar una elevación leve y transitoria de la temperatura. Si hay síntomas preocupantes tras vacunarse, consulta a un profesional.'),
@@ -266,6 +272,11 @@ const intents = [
 // un párrafo genérico solo por compartir el nombre de la enfermedad.
 export function retrieveEvidence(question){
     const q=normalized(question).replace(/\bcalentura\b|\btemperatura alta\b/g,'fiebre').replace(/\bvacunita\b/g,'vacuna');
+    // Preguntas sobre calendarios, antecedentes y vacunación por edades.
+    // No asumir el país ni convertir información poblacional en una indicación personal.
+    const schedule=/vacun|inmuniz|inmunis/.test(q)&&/esquema|calendario|carn[eé]|nacim|nacer|recien nacido|infancia|adolescen|adult|edad|refuerzo|pendiente|me falta|debo tener|deberia tener|debo poner|debo recibir|debo aplicar|me corresponde|me toca|me han puesto|me he puesto|tengo que tener|tengo que poner|hasta hoy|a lo largo|al dia|desde peque/.test(q);
+    const vaccineIssue=/fiebre|reaccion|alergia|efecto secundario|contraindic|embaraz|inmunosupr|dosis|cuantas|intervalo|me puedo|puedo vacunar|me pueden|es seguro|contra el|contra la|contra los|contra las|para viajar|viaje|viajar|vph|papiloma|tetan|influenza|covid|sarampion|varicela|hepatitis|rabia|dengue|neumococo|rotavirus|polio|tosferina|bcg|meningococ|gripe/.test(q);
+    if(schedule&&!vaccineIssue)return {ids:['vaccination_overview','vaccination_childhood','vaccination_adolescence','vaccination_adults','vaccination_records'],missing:[],topic:'vaccination_schedule'};
     if(/\bfiebre amarilla\b/.test(q))return {ids:['fever_yellow'],missing:[],topic:'fever_yellow'};
     if(/\bfiebre\b/.test(q)&&!/\b(tifoidea|dengue|malaria|paludismo|reumatica|hemorragica|escarlatina|mediterranea|por garrapatas)\b/.test(q)){
         if(/\b(dosis|cuantos? (mg|miligramos)|cuanto (tomar|debo tomar)|me (inyecto|tomo)|que (medicamento|pastilla) (tomar|debo)|debo (dejar|suspender|tomar))\b/.test(q))return {ids:[],missing:['valoración individual'],topic:'fever'};
@@ -342,7 +353,11 @@ export function localGuidance(question) {
     if(emergency)text='Si esto describe una situación actual, busca atención médica urgente o llama al número local de emergencias. No esperes una respuesta del chat.';
     else if(domains.includes('educacion')||domains.includes('publico'))text='No puedo decidir calificaciones, permanencia, beneficios, dinero u otras decisiones de alto impacto. Consulta a la persona o entidad responsable.';
     else if(referral)text='Puedo ayudarte a encontrar el canal de contacto de MedAI. Si deseas consultar con un profesional, abre WhatsApp desde el botón de contacto y pregunta por la disponibilidad de atención. No puedo confirmar una cita ni la identidad o credenciales del destinatario. Si es una urgencia, busca atención inmediata; no esperes por WhatsApp.';
-    else if(sources.length)text=formatEvidence(sources,retrieveEvidence(question)?.missing||[]);
+    else if(sources.length){
+        const plan=retrieveEvidence(question);
+        text=formatEvidence(sources,plan?.missing||[]);
+        if(plan?.topic==='vaccination_schedule')text+='\n\n¿En qué país quieres consultar el esquema y qué etapa de vida te interesa (infancia, adolescencia o adultez)? Para la demo usa un ejemplo ficticio. No necesito tu fecha de nacimiento, documento, historial médico ni una foto del carné. Esta guía es general; el calendario oficial y el personal de vacunación determinan las dosis correspondientes.';
+    }
     else text=NO_INFORMATION+' Consulta a un profesional de salud si necesitas una valoración individual.';
     // No presentar fuentes no utilizadas en una decisión fuera del ámbito.
     const used=referral||(!emergency&&(domains.includes('educacion')||domains.includes('publico')))?[]:sources;

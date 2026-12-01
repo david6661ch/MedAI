@@ -13,7 +13,7 @@ export async function agentGuidance(question,consent,{env=process.env,routeFacto
     const route=routeFactory(models);
     const abstain=()=>({...fallback,text:NO_INFORMATION+' Consulta a un profesional de salud si necesitas valoración individual.',sources:[],sourceNotice:sourceNotice([]),disclosure:'Los agentes no encontraron evidencia suficiente para esta consulta. '+DISCLOSURE,generatedBy:'rules',agentStatus:'INSUFFICIENT_EVIDENCE'});
     const plan=retrieveEvidence(clean);
-    if(plan?.topic==='fever'||plan?.topic==='fever_yellow')return fallback;
+    if(['fever','fever_yellow','vaccination_schedule'].includes(plan?.topic))return fallback;
     if(plan&&plan.ids.length===0&&plan.missing.includes('valoración individual'))return fallback;
     // Recuperar solo documentos públicos; conservar consentimiento del proveedor.
     if(!plan||plan.missing.length){

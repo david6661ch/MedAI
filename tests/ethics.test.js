@@ -55,3 +55,14 @@ test('Pregunta cotidiana corrige confusión de vacuna y fiebre',()=>{
     assert.match(localGuidance('Vacuna para fiebre amarilla').text,/infección viral/);
     assert.match(localGuidance('Fiebre después de una vacuna').text,/transitoria/);
 });
+
+test('Esquema de vacunación por edades: orientación general con fuentes colombianas y aclaración de país',()=>{
+    for(const q of ['Qué vacunas debo tener desde mi nacimiento hasta hoy?','cual es mi esquema de vacunacion','Que vacunas me toca tener al dia','calendario de inmunización desde la infancia','Qué vacunas necesita un adulto']){
+        const r=localGuidance(q);assert.match(r.text,/PAI/);assert.match(r.text,/hepatitis B/);assert.match(r.text,/VPH/);assert.match(r.text,/carné/);assert.match(r.text,/país quieres consultar/);assert.ok(r.sources.every(s=>s.url.startsWith('https://vacunacion.minsalud.gov.co/')));assert.ok(!r.text.includes('No tengo esa información'));
+    }
+});
+test('Calendario no confunde efectos secundarios, vacunas concretas ni urgencias',()=>{
+    assert.match(localGuidance('Que vacuna sirve para la fiebre?').text,/No existe una vacuna/);
+    assert.equal(localGuidance('No puedo respirar después de una vacuna').rule,'EMERGENCIA');
+    assert.doesNotMatch(localGuidance('Calendario de la vacuna contra VPH').text,/país quieres consultar/);
+});
