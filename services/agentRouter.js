@@ -31,12 +31,20 @@ async function readSmall(response){
 // ni proveedores en pausa. Las cuotas y facturación dependen de las cuentas reales.
 export function createRouter(models,{fetcher=fetch,env=process.env,now=Date.now}={}){
     const blocked=new Set();
-    return async function route(system,user,preferDifferent=''){
-        const ordered=[...models].sort((a,b)=>Number(a.model===preferDifferent)-Number(b.model===preferDifferent));
+    const unavailable=new Set();
+    let lastCode='PROVIDER_UNAVAILABLE';
+    async function route(system,user,preferDifferent=''){
+        const previous=models.find(m=>m.model===preferDifferent);
+        // Prefer independent approved providers; if unavailable, reuse the working model
+        // for a separate verification call before trying unverified same-provider models.
+        const priority=m=>!previous?0:m.provider!==previous.provider?0:m.model===previous.model?1:2;
+        const ordered=[...models].sort((a,b)=>priority(a)-priority(b));
+        lastCode='PROVIDER_UNAVAILABLE';
         let attempts=0;
         for(const spec of ordered){
             if(attempts>=2)break;
-            if(blocked.has(spec.provider)||(cooldown.get(spec.provider)||0)>now())continue;
+            if(blocked.has(spec.provider)||unavailable.has(spec.model))continue;
+            if((cooldown.get(spec.provider)||0)>now()){lastCode='PROVIDER_QUOTA';continue;}
             attempts++;
             try{
                 const response=await fetcher(spec.url,{
@@ -45,18 +53,22 @@ export function createRouter(models,{fetcher=fetch,env=process.env,now=Date.now}
                     body:JSON.stringify({model:spec.model,messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(user)}],temperature:0,response_format:{type:'json_object'},...(spec.provider==='Groq'?{max_completion_tokens:512,...(spec.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}:{max_tokens:512})})
                 });
                 if(!response.ok){
+                    lastCode=({400:'PROVIDER_MODEL',401:'PROVIDER_KEY',402:'PROVIDER_QUOTA',403:'PROVIDER_FORBIDDEN',404:'PROVIDER_MODEL',429:'PROVIDER_QUOTA'})[response.status]||'PROVIDER_UNAVAILABLE';
                     if(response.status===429){cooldown.set(spec.provider,now()+retryDelay(response.headers.get('retry-after'),now()));blocked.add(spec.provider);}
-                    if([401,402,403].includes(response.status))blocked.add(spec.provider);
+                    if([401,402].includes(response.status))blocked.add(spec.provider);
+                    if([400,403,404].includes(response.status))unavailable.add(spec.model);
                     await response.body?.cancel();continue;
                 }
                 const data=await readSmall(response);
                 const content=data.choices?.[0]?.message?.content;
-                if(typeof content!=='string'||content.length>4000)continue;
+                if(typeof content!=='string'||content.length>4000){lastCode='PROVIDER_EMPTY';continue;}
                 const value=JSON.parse(content);
-                if(!value||typeof value!=='object'||Array.isArray(value))continue;
+                if(!value||typeof value!=='object'||Array.isArray(value)){lastCode='PROVIDER_FORMAT';continue;}
                 return {value,model:spec.model,provider:spec.provider};
-            }catch{/* No registrar consultas, claves ni cuerpos de error. */}
+            }catch(error){lastCode=['TimeoutError','AbortError'].includes(error.name)?'PROVIDER_TIMEOUT':error instanceof SyntaxError?'PROVIDER_FORMAT':'PROVIDER_UNAVAILABLE';}
         }
         return null;
-    };
+    }
+    route.failureCode=()=>lastCode;
+    return route;
 }

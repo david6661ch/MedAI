@@ -65,6 +65,7 @@ async function requestDemoCode(){
     const form=node('form');form.method='dialog';
     const submit=node('button','Continuar','action-button');submit.type='submit';submit.value='ok';
     const cancel=button('Cancelar',()=>dialog.close('cancel'));
+    form.addEventListener('submit',event=>{event.preventDefault();if(field.value.trim())dialog.close('ok');});
     form.append(label,field,submit,cancel);dialog.append(form);document.body.append(dialog);
     return new Promise(resolve=>{dialog.addEventListener('close',()=>{const value=dialog.returnValue==='ok'?field.value.trim():'';field.value='';dialog.remove();demoCode=value;resolve(value);},{once:true});dialog.showModal();field.focus();});
 }
@@ -334,11 +335,12 @@ function reviseUI() {
             if(Array.isArray(metadata.models)&&metadata.models.length)item.append(node('p','Modelos: '+metadata.models.map(m=>m.agent+' — '+m.model).join(' · '),'muted-copy'));
             for(const source of metadata.sources){const link=node('a',source.name,'text-link');link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link,node('br'));}
         }
-        chatLog.append(item);item.scrollIntoView({block:'nearest'});
+        chatLog.append(item);item.scrollIntoView({block:'nearest'});return item;
     }
     send.disabled=false;send.setAttribute('aria-label','Enviar consulta');send.title='Enviar consulta';
     async function submit(){
-        if(busy||recording||starting||recognition||!review.hidden||!audioPreview.hidden)return show('Termina la revisión o grabación antes de enviar.');
+        if(busy)return show('Ya hay una consulta en proceso.');
+        if(recording||starting||recognition||!review.hidden||!audioPreview.hidden)return show('Termina la revisión o grabación antes de enviar.');
         const originalQuestion=input.value.trim();
         if(!originalQuestion)return show('Escribe una consulta.');
         if(originalQuestion.length>12000)return show('La consulta supera 12.000 caracteres.');
@@ -349,7 +351,10 @@ function reviseUI() {
         }
         let result=localGuidance(question);
         busy=true;send.disabled=true;mic.disabled=true;attach.disabled=true;record.disabled=true;localDictation.disabled=true;
-        const original=input.value;
+        bubble('Tú',question);
+        const pending=bubble('MedAI','Procesando consulta…');
+        pending.setAttribute('aria-busy','true');
+        input.value='';input.dispatchEvent(new Event('input'));
         try{
             if(apiBase()&&result.rule!=='EMERGENCIA'&&!result.domains.some(d=>d!=='salud')){
                 show('Comprobando disponibilidad de agentes…');
@@ -366,12 +371,12 @@ function reviseUI() {
             }
         }catch(err){show('Agentes no disponibles: '+err.message+'. Se usó la orientación local.');}
         finally{busy=false;send.disabled=false;mic.disabled=false;attach.disabled=false;record.disabled=false;localDictation.disabled=false;}
+        pending.remove();
         if(leaving)return;
-        if(result.generatedBy==='agents')show('');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
-        bubble('Tú',question);
+        const agentMessages={PROVIDER_KEY:'El proveedor rechazó su credencial.',PROVIDER_QUOTA:'El proveedor alcanzó su cuota o límite de uso.',PROVIDER_FORBIDDEN:'El proveedor no autorizó el modelo.',PROVIDER_MODEL:'El modelo no está disponible o no acepta la configuración.',PROVIDER_TIMEOUT:'El proveedor agotó el tiempo de espera.',PROVIDER_FORMAT:'El proveedor devolvió una respuesta no válida.',PROVIDER_EMPTY:'El proveedor no devolvió contenido.',PROVIDER_UNAVAILABLE:'No se pudo conectar al proveedor.',INSUFFICIENT_EVIDENCE:'Los agentes no encontraron evidencia suficiente.'};
+        if(result.generatedBy==='agents')show('');else if(agentMessages[result.agentStatus])show(agentMessages[result.agentStatus]+' Se presenta orientación de respaldo.');else if(status.textContent.startsWith('Comprobando')||status.textContent.startsWith('Agentes buscando'))show('Se usó orientación local o respaldo de seguridad.');
         bubble('MedAI',result.text,result);
         if(prefs().history&&!save('history',[{id:id(),question,answer:result.text,date:new Date().toISOString(),rule:result.rule,sources:result.sources,disclosure:result.disclosure},...list('history')].slice(0,100)))show('No se pudo guardar el historial.');
-        if(input.value===original){input.value='';input.dispatchEvent(new Event('input'));}
         chatStatus.textContent=result.generatedBy==='agents'?'Respuesta con selección y verificación de agentes.':'Orientación mediante reglas locales o respaldo de seguridad.';
     }
     send.addEventListener('click',submit);

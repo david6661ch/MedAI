@@ -34,3 +34,23 @@ test('Router usa otro proveedor aprobado ante cuota, sin reutilizar el bloqueado
     const r=await route('verificar',{question:'ficticia'});
     assert.equal(r.provider,'Mistral');assert.equal(calls.length,2);assert.equal(retryDelay('30'),30000);
 });
+
+test('Verificación reutiliza modelo operativo si no hay otro proveedor aprobado',async()=>{
+    const models=agentModels(env),calls=[];
+    const fetcher=async(url,options)=>{const body=JSON.parse(options.body);calls.push(body.model);return new Response(JSON.stringify({choices:[{message:{content:calls.length===1?'{"ids":["sleep"]}':'{"approved":true}'}}]}));};
+    const result=await agentGuidance('¿Por qué dormir bien?',consent,{env,routeFactory:m=>createRouter(m,{env,fetcher,now:()=>1000000})});
+    assert.equal(result.generatedBy,'agents');assert.equal(result.agentStatus,'OK');assert.equal(calls.length,2);assert.equal(calls[0],calls[1]);
+});
+test('Fallo técnico de verificador no se confunde con evidencia insuficiente',async()=>{
+    let calls=0;
+    const route=async()=>++calls===1?{value:{ids:['sleep']},model:'qwen',provider:'Groq'}:null;
+    route.failureCode=()=> 'PROVIDER_QUOTA';
+    const result=await agentGuidance('Dormir',consent,{env,routeFactory:()=>route});
+    assert.equal(result.generatedBy,'rules');assert.equal(result.agentStatus,'PROVIDER_QUOTA');
+});
+test('Rechazo de acceso a un modelo permite probar otro autorizado',async()=>{
+    const models=agentModels(env);let calls=0;
+    const fetcher=async()=>++calls===1?new Response('',{status:403}):new Response(JSON.stringify({choices:[{message:{content:'{"ids":["sleep"]}'}}]}));
+    const result=await createRouter(models,{env,fetcher,now:()=>1000000})('selección',{question:'ficticia'});
+    assert.ok(result);assert.equal(calls,2);
+});
