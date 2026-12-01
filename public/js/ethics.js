@@ -336,7 +336,8 @@ export function retrieveEvidence(question){
     if(checks&&!disease&&!personalDecision){
         const frequency=/frecuencia|cada cuanto|periodicidad|edades|segun la edad|por edad|cada que tiempo/.test(q);
         const purpose=/para que|por que|beneficio|importancia|objetivo/.test(q);
-        const ids=frequency?['checkups_frequency','checkups_cervical','checkups_breast','checkups_colombia']:purpose?['checkups_general','checkups_screening']:['checkups_general','checkups_screening','checkups_colombia','checkups_frequency'];
+        const combined=/que controles|que chequeos|que examenes|cuales son|que pruebas/.test(q);
+        const ids=frequency?['checkups_frequency','checkups_cervical','checkups_breast','checkups_colombia',...(combined?['checkups_general','checkups_screening']:[])]:purpose?['checkups_general','checkups_screening']:['checkups_general','checkups_screening','checkups_colombia','checkups_frequency'];
         return {ids,missing:[],topic:'preventive_checks'};
     }
     // Respuestas de respaldo concretas solo para hábitos generales, no planes clínicos.

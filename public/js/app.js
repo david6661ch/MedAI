@@ -235,12 +235,21 @@ function reviseUI() {
     const consentLabel=node('label',undefined,'history-control');const consentCheck=node('input');consentCheck.type='checkbox';
     consentLabel.append(consentCheck,node('span','Deseo preparar los documentos seleccionados para que un profesional verificado pueda revisarlos durante mi consulta.'));
     const shareLink=node('a','Abrir WhatsApp para coordinar la revisión','action-link contact-whatsapp');shareLink.target='_blank';shareLink.rel='noopener noreferrer';shareLink.hidden=true;
+    const shareFiles=button('Compartir archivos seleccionados',async()=>{
+        if(!documentConsent||!referralFiles.length)return;
+        // El sistema operativo deja al usuario elegir la aplicación y destinatario.
+        if(!navigator.share||!navigator.canShare?.({files:referralFiles}))return show('Esta opción no está disponible aquí. Abre WhatsApp y adjunta los archivos originales manualmente.');
+        if(!confirm('Comparte únicamente archivos ficticios en esta demo. Elige un destinatario cuya identidad y autorización hayas verificado. MedAI no puede comprobar a quién se entregan los archivos. ¿Continuar al selector del dispositivo?'))return;
+        try{await navigator.share({files:[...referralFiles]});show('El selector del dispositivo finalizó. MedAI no puede verificar el envío ni la recepción.');}
+        catch(error){if(error.name!=='AbortError')show('No se pudo compartir. Puedes adjuntar los archivos manualmente.');}
+    },'small-action');
     const directLink=node('a','Contactar sin documentos','small-action');directLink.href=CONTACT_URL;directLink.target='_blank';directLink.rel='noopener noreferrer';
     function refreshDocuments(){
         documentList.replaceChildren();
-        referralFiles.forEach((file,index)=>{const row=node('div',undefined,'saved-row');row.append(node('span','Documento '+(index+1)+' · '+(file.size/1024/1024).toFixed(2)+' MB'),button('Quitar',()=>{referralFiles.splice(index,1);documentConsent=false;refreshDocuments();},'small-action'));documentList.append(row);});
+        referralFiles.forEach((file,index)=>{const row=node('div',undefined,'saved-row');row.append(node('span',file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB'),button('Quitar',()=>{referralFiles.splice(index,1);documentConsent=false;refreshDocuments();},'small-action'));documentList.append(row);});
         consentCheck.checked=documentConsent;consentCheck.disabled=!referralFiles.length;
         shareLink.hidden=!(documentConsent&&referralFiles.length);
+        shareFiles.hidden=!(documentConsent&&referralFiles.length&&navigator.share&&navigator.canShare?.({files:referralFiles}));
         // El texto prellenado es genérico: no incluye nombres, documentos, diagnóstico ni consulta.
         shareLink.href=CONTACT_URL+'?text='+encodeURIComponent('Hola, deseo coordinar una consulta y conocer el canal autorizado para compartir documentos con el profesional.');
         documentState.textContent=referralFiles.length?referralFiles.length+' documento(s) seleccionados localmente. Ninguno ha sido enviado.':'No hay documentos seleccionados.';
@@ -250,12 +259,12 @@ function reviseUI() {
     documentPicker.addEventListener('change',()=>{
         const files=[...documentPicker.files];documentPicker.value='';documentConsent=false;
         if(!files.length){refreshDocuments();return;}
-        if(files.length>5||files.some(file=>!file.size||file.size>10*1024*1024||!/\\.(pdf|png|jpe?g|webp|txt)$/i.test(file.name))){refreshDocuments();return show('Selecciona hasta 5 archivos PDF, JPG, PNG, WEBP o TXT, de máximo 10 MB cada uno.');}
+        if(files.length>5||files.some(file=>!file.size||file.size>10*1024*1024||!/\.(pdf|png|jpe?g|webp|txt)$/i.test(file.name))){refreshDocuments();return show('Selecciona hasta 5 archivos PDF, JPG, PNG, WEBP o TXT, de máximo 10 MB cada uno.');}
         referralFiles=files;documentPanel.hidden=false;refreshDocuments();
         if(content)content.scrollTop=content.scrollHeight;
     });
     function prepareDocuments(){if(busy||recording||starting||recognition)return show('Termina la operación actual antes de seleccionar documentos.');documentPanel.hidden=false;refreshDocuments();documentPicker.click();}
-    documentPanel.append(node('h2','Documentos para consulta profesional'),node('p','¿Quieres que un profesional tenga en cuenta los documentos seleccionados? Esta demo usa solo archivos ficticios. MedAI no asigna médicos ni transmite archivos a la IA o a WhatsApp automáticamente.','section-description'),documentList,documentState,consentLabel,shareLink,directLink,node('p','Verifica la identidad del destinatario y el canal autorizado antes de compartir. En WhatsApp debes adjuntar manualmente los archivos originales si decides hacerlo. No se confirma una cita ni la recepción. Si es una urgencia, no esperes por WhatsApp.','muted-copy'),button('Seleccionar documentos',prepareDocuments,'small-action'),button('Descartar documentos',clearDocuments,'small-action'));
+    documentPanel.append(node('h2','Documentos para consulta profesional'),node('p','¿Quieres que un profesional tenga en cuenta los documentos seleccionados? Selecciona únicamente archivos ficticios para esta demo. MedAI no asigna médicos ni transmite archivos a la IA o a WhatsApp automáticamente.','section-description'),documentList,documentState,consentLabel,shareLink,shareFiles,directLink,node('p','Verifica la identidad del destinatario y el canal autorizado antes de compartir. En WhatsApp puedes adjuntar manualmente los archivos originales. Si tu dispositivo lo permite, también puedes abrir el selector de aplicaciones para compartirlos con un destinatario que elijas. No se confirma una cita ni la recepción. Si es una urgencia, no esperes por WhatsApp.','muted-copy'),button('Seleccionar documentos',prepareDocuments,'small-action'),button('Descartar documentos',clearDocuments,'small-action'));
     content?.append(documentPanel);
     const nativeFile=node('input');nativeFile.type='file';nativeFile.accept='audio/*';nativeFile.setAttribute('capture','user');nativeFile.hidden=true;
     async function transcribe(blob) {

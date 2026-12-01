@@ -95,6 +95,6 @@ test('Favoritos de consultas disponibles en chat e historial',async()=>{const js
 test('Documentos para consulta permanecen locales y requieren decisión explícita',async()=>{
  const js=await(await fetch(base+'/js/app.js')).text();
  assert.match(js,/documentPicker\.multiple=true/);assert.match(js,/documentConsent=consentCheck\.checked/);assert.match(js,/shareLink\.hidden=!\(documentConsent&&referralFiles\.length\)/);
- assert.match(js,/adjuntar manualmente los archivos originales/);assert.match(js,/clearAudio\(\);clearDocuments\(\)/);
+ assert.match(js,/adjuntar manualmente los archivos originales/);assert.match(js,/navigator\.share\(\{files:/);assert.match(js,/navigator\.canShare/);assert.match(js,/clearAudio\(\);clearDocuments\(\)/);
  assert.doesNotMatch(js,/api\([^)]*referralFiles/);
 });
