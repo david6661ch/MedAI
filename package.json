@@ -12,7 +12,8 @@
         "start:server": "node server.js",
         "build:pages": "node scripts/build-pages.js",
         "start:api": "node server.js --open",
-        "setup:groq": "node scripts/setup-groq.js"
+        "setup:groq": "node scripts/setup-groq.js",
+        "lab:sesion7": "node labs/sesion-7/grok-token-calculator.js"
     },
     "devDependencies": {
         "@tailwindcss/cli": "4.1.10",
