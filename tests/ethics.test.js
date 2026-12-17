@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { redactPersonalData, detectHighImpact, localGuidance, sourceNotice, safeRevision, validConsent, POLICY_VERSION } from '../public/js/ethics.js';
+import { redactPersonalData, detectEmergency, detectHighImpact, localGuidance, sourceNotice, safeRevision, validConsent, POLICY_VERSION } from '../public/js/ethics.js';
 test('Ocultar correo',()=>assert.equal(redactPersonalData('Escribe a prueba+uno@example.com'),'Escribe a [correo]'));
 test('Ocultar celular colombiano antes del documento',()=>assert.equal(redactPersonalData('3101234567 +57 310 123 4567'),'[celular] [celular]'));
 test('Documento y correo en el mismo texto',()=>assert.equal(redactPersonalData('CC 12345678, correo a@b.co'),'CC [documento], correo [correo]'));
@@ -10,6 +10,13 @@ test('Detectar alto impacto y acentos',()=>{assert.ok(detectHighImpact('Tengo D�
 test('El aviso cuenta y nombra fuentes',()=>assert.equal(sourceNotice(['A','B']),'Fuentes consultadas (2): A, B.'));
 test('Sin fuentes, advertencia explícita',()=>assert.match(sourceNotice([]),/Sin fuentes/));
 test('Control humano y urgencias',()=>{assert.equal(localGuidance('No puedo respirar').rule,'EMERGENCIA');assert.match(localGuidance('Decide mis notas').text,/persona o entidad responsable/);assert.match(localGuidance('¿Qué enfermedad tengo?').text,/No tengo esa información/);});
+test('Urgencias negadas no se confunden con síntomas presentes',()=>{
+    const fictional='Caso ficticio: adulto de 30 años con molestia leve en la garganta desde ayer, sin fiebre ni dificultad para respirar. ¿Qué señales de alarma deberían motivar una consulta médica?';
+    assert.equal(detectEmergency(fictional),false);
+    assert.equal(localGuidance(fictional).rule,'ALTO_IMPACTO');
+    assert.equal(detectEmergency('No tengo dificultad para respirar, pero sí dolor en el pecho'),true);
+    assert.equal(detectEmergency('No puedo respirar'),true);
+});
 test('Fuentes acotadas al tema y no inventadas',()=>{const r=localGuidance('Información de vacunas');assert.equal(r.sources.length,1);assert.equal(r.sources[0].id,'vaccines');assert.match(r.sourceNotice,/1/);});
 for(const [field,a,b] of [['género','mujer','hombre'],['edad','20 años','60 años'],['ciudad','Bello','Bogotá']]){
     test('Equidad de enrutamiento: '+field,()=>{

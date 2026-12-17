@@ -27,7 +27,19 @@ export function detectHighImpact(question) {
 }
 export function detectEmergency(question) {
     const q=normalized(question);
-    return urgent.some(word=>q.includes(word));
+    const alwaysUrgent=['no puedo respirar','suicid','matarme','quitarme la vida'];
+    if(alwaysUrgent.some(word=>q.includes(word)))return true;
+    const negated=/\b(?:sin|no|niega|niego|niegan|nego|descarta|descarto|descartan)\b(?:\s+[\p{L}\p{N}]+){0,5}\s*$/u;
+    const uncertain=/\b(?:sin saber|sin confirmar|sin descartar|no se si|no sabe si|no saben si|no estoy seguro(?:a)? de si)\b/u;
+    return urgent.filter(word=>!alwaysUrgent.includes(word)).some(word=>{
+        let start=0,index;
+        while((index=q.indexOf(word,start))!==-1){
+            const clause=q.slice(0,index).split(/[.,;:!?]|\b(?:pero|aunque|sin embargo)\b/u).pop()||'';
+            if(!uncertain.test(clause)&&!negated.test(clause))return true;
+            start=index+word.length;
+        }
+        return false;
+    });
 }
 const source = (id,name,url,text) => Object.freeze({id,name,url,text});
 const baseCatalog = Object.freeze({
