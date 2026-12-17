@@ -9,7 +9,7 @@ before(async () => {
 });
 after(() => new Promise(resolve => server.close(resolve)));
 
-const paths = ['/', '/sintomas', '/bienestar', '/medicamentos', '/prevencion', '/habitos', '/historial', '/favoritos', '/configuracion', '/ayuda', '/soporte', '/educacion', '/orientacion'];
+const paths = ['/', '/sintomas', '/bienestar', '/medicamentos', '/prevencion', '/habitos', '/historial', '/favoritos', '/calculadora', '/configuracion', '/ayuda', '/soporte', '/educacion', '/orientacion'];
 for (const path of paths) {
     test(`GET ${path}`, async () => {
         const response = await fetch(base + path);
@@ -77,10 +77,23 @@ test('Campo de consulta adaptable y recurso JavaScript', async () => {
 });
 
 test('Recursos interactivos y API sin configuración', async () => {
-    for (const path of ['/js/app.js','/js/audio.js','/js/api-config.js']) assert.equal((await fetch(base+path)).status,200);
+    for (const path of ['/js/app.js','/js/audio.js','/js/api-config.js','/js/grok-token-calculator.js','/js/grok-calculator-ui.js']) assert.equal((await fetch(base+path)).status,200);
     assert.match(await (await fetch(base+'/')).text(), /src="\/js\/app\.js"/);
     assert.equal((await fetch(base+'/api/status')).status,200);
     assert.equal((await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://untrusted.example'},body:JSON.stringify({message:'prueba'})})).status,403);
+});
+
+test('La calculadora de Grok tiene ruta, menú activo y formulario local', async () => {
+    const response = await fetch(base + '/calculadora');
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /<h1>Calculadora IA<\/h1>/);
+    assert.match(html, /href="\/calculadora" class="nav-item[^"]* active" aria-current="page" title="Calculadora IA"/);
+    assert.match(html, /grok-load-example/);
+    assert.match(html, /grok-user-cap/);
+    assert.match(html, /grok-cop-rate[^>]*step="0\.01"/);
+    assert.match(html, /grok-calculator-ui\.js/);
+    assert.match(html, /docs\.x\.ai\/developers\/pricing/);
 });
 
 test('Chat con compositor fijo y advertencia compactable',async()=>{const css=await(await fetch(base+'/css/styles.css')).text();const js=await(await fetch(base+'/js/composer.js')).text();assert.match(css,/\.chat-panel > \.main-content\s*\{[\s\S]*?overflow-y: auto/);assert.match(css,/\.notice-compact/);assert.match(js,/visualViewport/);assert.match(js,/aria-expanded/);});

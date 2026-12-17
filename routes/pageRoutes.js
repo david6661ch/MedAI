@@ -15,7 +15,9 @@ const assets = new Map([
     ['/js/ethics.js', 'text/javascript; charset=utf-8'],
     ['/js/historyStore.js', 'text/javascript; charset=utf-8'],
     ['/js/attachments.js', 'text/javascript; charset=utf-8'],
-    ['/js/api-config.js', 'text/javascript; charset=utf-8']
+    ['/js/api-config.js', 'text/javascript; charset=utf-8'],
+    ['/js/grok-token-calculator.js', 'text/javascript; charset=utf-8'],
+    ['/js/grok-calculator-ui.js', 'text/javascript; charset=utf-8']
 ]);
 
 export async function route(request, response) {

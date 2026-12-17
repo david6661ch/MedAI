@@ -17,7 +17,9 @@ const assets = [
     'js/ethics.js',
     'js/historyStore.js',
     'js/attachments.js',
-    'js/api-config.js'
+    'js/api-config.js',
+    'js/grok-token-calculator.js',
+    'js/grok-calculator-ui.js'
 ];
 const navigation = {
     primary: getNavigation('primary'),

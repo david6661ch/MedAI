@@ -262,6 +262,20 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
 .content-panel { background: #14212b; border: 1px solid var(--border); border-radius: 16px; padding: clamp(16px, 2.5vw, 28px); margin-bottom: 20px; }
 .content-panel h2 { font-size: 21px; font-weight: 600; margin: 0 0 6px; }
 .section-description { font-size: 14px; margin-bottom: 22px; }
+.calculator-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.calculator-secondary-button { background: var(--surface-hover); }
+.calculator-error, .calculator-alert { margin: 18px 0 0; padding: 12px 14px; border: 1px solid #a95050; border-radius: 9px; background: #482b30; color: #ffe2e2; }
+.calculator-alert { border-color: #3d6980; background: #1b3544; color: var(--text); }
+.calculator-alert-warning { border-color: #a77a31; background: #493b22; color: #ffedc5; }
+.calculator-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+.calculator-metric { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; }
+.calculator-metric strong { color: var(--text); font-size: 17px; overflow-wrap: anywhere; }
+.calculator-subheading { margin: 24px 0 12px; font-size: 17px; font-weight: 600; }
+.calculator-table-wrap { width: 100%; overflow-x: auto; }
+.calculator-table { width: 100%; border-collapse: collapse; min-width: 560px; }
+.calculator-table th, .calculator-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+.calculator-table th { color: var(--muted); font-size: 13px; font-weight: 600; }
+.calculator-latency-note { margin: 18px 0 8px; }
 .topic-card { display: flex; align-items: flex-start; gap: 14px; height: 100%; padding: 19px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .topic-card .icon { color: var(--accent); margin-top: 2px; }
 .topic-card h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
