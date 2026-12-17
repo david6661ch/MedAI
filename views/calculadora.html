@@ -1,89 +1,165 @@
 <div class="page-content grok-calculator">
-    <header class="page-heading">
-        <div class="page-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#clipboard"></use></svg></div>
-        <div><h1>Calculadora IA</h1><p>Estima tokens, costos y latencia para modelos Grok de xAI.</p></div>
+    <header class="calculator-heading">
+        <p class="calculator-eyebrow"><span aria-hidden="true"></span> IA 2 / TRAYECTO 3</p>
+        <h1>Calculadora de <em>tokens y costos</em></h1>
+        <p class="calculator-intro">Pega los conteos de un tokenizador o estima cuánto consumiría tu app al día.</p>
     </header>
 
-    <form class="content-panel" id="grok-calculator-form">
-        <h2>Parámetros de la consulta</h2>
-        <p class="section-description">Cálculo local: el texto no se envía a xAI ni se guarda.</p>
-        <div class="field-grid">
-            <div class="field">
-                <label for="grok-model">Modelo Grok</label>
-                <select class="form-select" id="grok-model" name="model">
-                    <option value="grok-4.7">grok-4.7 · 500.000 tokens</option>
-                    <option value="grok-4.6">grok-4.6 · 500.000 tokens</option>
-                    <option value="grok-4.5">grok-4.5 · 500.000 tokens</option>
-                    <option value="grok-4.3">grok-4.3 · 1.000.000 tokens</option>
-                </select>
-            </div>
-            <div class="field">
-                <label for="grok-cached-tokens">Tokens de entrada en caché (opcional)</label>
-                <input class="form-control" id="grok-cached-tokens" name="cachedTokens" type="number" min="0" step="1" value="0">
-            </div>
-            <div class="field">
-                <label for="grok-instructions">Instrucciones del sistema</label>
-                <textarea class="form-control" id="grok-instructions" name="instrucciones" rows="3" placeholder="Instrucciones que se enviarían al modelo"></textarea>
-            </div>
-            <div class="field">
-                <label for="grok-history">Historial de conversación</label>
-                <textarea class="form-control" id="grok-history" name="historial" rows="3" placeholder="Contexto previo de la conversación"></textarea>
-            </div>
-            <div class="field">
-                <label for="grok-question">Pregunta del usuario</label>
-                <textarea class="form-control" id="grok-question" name="pregunta" rows="3" placeholder="Pregunta de ejemplo o texto ficticio"></textarea>
-            </div>
-            <div class="field">
-                <label for="grok-output-tokens">Tokens máximos de salida esperados</label>
-                <input class="form-control" id="grok-output-tokens" name="maxOutputTokens" type="number" min="0" step="1" value="300">
-            </div>
-            <div class="field">
-                <label for="grok-budget">Límite de gasto mensual (USD)</label>
-                <input class="form-control" id="grok-budget" name="budget" type="number" min="0" step="0.01" value="10">
-            </div>
-            <div class="field">
-                <label for="grok-user-cap">Tope de consultas por usuario</label>
-                <input class="form-control" id="grok-user-cap" name="topeConsultasPorUsuario" type="number" min="0" step="1" value="100">
-            </div>
-            <div class="field">
-                <label for="grok-cop-rate">Tasa de conversión (COP por USD)</label>
-                <input class="form-control" id="grok-cop-rate" name="copPerUsd" type="number" min="0.01" step="0.01" value="4000" required>
-            </div>
-            <div class="field">
-                <label for="grok-real-ticks">Cobro real xAI en ticks (opcional)</label>
-                <input class="form-control" id="grok-real-ticks" name="costInUsdTicks" type="number" min="0" step="1" placeholder="1 USD = 10.000.000.000 ticks">
-            </div>
-        </div>
-        <div class="calculator-actions">
-            <button class="action-button" type="submit">Calcular costos</button>
-            <button class="action-button calculator-secondary-button" id="grok-load-example" type="button">Cargar ejemplo de prueba</button>
-        </div>
-        <p class="calculator-error" id="grok-calculator-error" role="alert" hidden></p>
-    </form>
+    <div class="calculator-layout">
+        <form class="calculator-inputs" id="grok-calculator-form">
+            <section class="calculator-section">
+                <h2 class="calculator-label">Modelo</h2>
+                <p class="calculator-hint">Tarifas estándar en USD por millón. Un prompt de 200.000 tokens activa la tarifa larga.</p>
+                <div class="grok-model-options">
+                    <label class="grok-model-option">
+                        <input type="radio" name="model" value="grok-4.7" checked>
+                        <span class="grok-model-copy"><strong>grok-4.7</strong><small>Entrada $2 · Caché $0,50 · Salida $6 · 500k</small></span>
+                    </label>
+                    <label class="grok-model-option">
+                        <input type="radio" name="model" value="grok-4.6">
+                        <span class="grok-model-copy"><strong>grok-4.6</strong><small>Entrada $2 · Caché $0,50 · Salida $6 · 500k</small></span>
+                    </label>
+                    <label class="grok-model-option">
+                        <input type="radio" name="model" value="grok-4.5">
+                        <span class="grok-model-copy"><strong>grok-4.5</strong><small>Entrada $2 · Caché $0,30 · Salida $6 · 500k</small></span>
+                    </label>
+                    <label class="grok-model-option">
+                        <input type="radio" name="model" value="grok-4.3">
+                        <span class="grok-model-copy"><strong>grok-4.3</strong><small>Entrada $1,25 · Caché $0,20 · Salida $2,50 · 1M</small></span>
+                    </label>
+                </div>
+            </section>
 
-    <section class="content-panel" id="grok-results" aria-live="polite" hidden>
-        <h2>Estimación</h2>
-        <p class="section-description" id="grok-rate-note"></p>
-        <p class="muted-copy" id="grok-rate-details"></p>
-        <div class="calculator-metrics" id="grok-metrics"></div>
-        <div class="calculator-alert" id="grok-budget-alert" role="status" hidden></div>
-        <h3 class="calculator-subheading">Costo por volumen de consultas</h3>
-        <div class="calculator-table-wrap">
-            <table class="calculator-table">
-                <thead><tr><th>Consultas</th><th>Costo USD</th><th>Costo COP</th><th>Presupuesto mensual</th></tr></thead>
-                <tbody id="grok-projections"></tbody>
-            </table>
-        </div>
-        <h3 class="calculator-subheading">Comparativa al reducir contexto o salida</h3>
-        <div class="calculator-table-wrap">
-            <table class="calculator-table">
-                <thead><tr><th>Escenario</th><th>Entrada</th><th>Caché</th><th>Salida</th><th>Costo USD</th><th>Ahorro USD</th></tr></thead>
-                <tbody id="grok-comparisons"></tbody>
-            </table>
-        </div>
-        <p class="muted-copy calculator-latency-note" id="grok-latency-note"></p>
-        <p class="muted-copy">Estimación local: xAI puede tokenizar el texto de otra manera y agregar tokens de sistema predefinidos. El streaming muestra la respuesta progresivamente desde el TTFT, pero no reduce por sí solo el tiempo total de generación.</p>
-        <p class="muted-copy">Precios oficiales xAI, consultados el 17 de diciembre de 2026: <a href="https://docs.x.ai/developers/pricing" target="_blank" rel="noopener noreferrer">API Pricing</a>.</p>
-    </section>
-    <script type="module" src="/js/grok-calculator-ui.js"></script>
+            <section class="calculator-section">
+                <div class="calculator-section-heading">
+                    <h2>Conteo del tokenizador</h2>
+                    <a href="https://docs.x.ai/developers/rest-api-reference/inference/other#tokenize-text" target="_blank" rel="noopener noreferrer">Abrir tokenizador</a>
+                </div>
+                <p class="calculator-hint">Cuenta aparte el texto que enviarías y una respuesta de ejemplo. Copia los números y pégalos en los campos.</p>
+                <fieldset class="calculator-mode">
+                    <legend class="calculator-hint">Origen del conteo</legend>
+                    <label><input type="radio" name="inputMode" value="manual" checked> Pegar conteos</label>
+                    <label><input type="radio" name="inputMode" value="text"> Estimar desde texto</label>
+                </fieldset>
+                <div class="calculator-count-grid">
+                    <div class="calculator-field" id="grok-manual-counts">
+                        <label for="grok-input-tokens">Tokens de entrada</label>
+                        <input class="form-control" id="grok-input-tokens" name="inputTokens" type="number" min="0" step="1" value="800">
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-output-tokens">Tokens de salida</label>
+                        <input class="form-control" id="grok-output-tokens" name="maxOutputTokens" type="number" min="0" step="1" value="300">
+                    </div>
+                </div>
+                <div class="calculator-text-fields" id="grok-text-counts" hidden>
+                    <div class="calculator-field">
+                        <label for="grok-instructions">Instrucciones del sistema</label>
+                        <textarea class="form-control" id="grok-instructions" name="instrucciones" rows="2" placeholder="Instrucciones para el modelo"></textarea>
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-history">Historial de conversación</label>
+                        <textarea class="form-control" id="grok-history" name="historial" rows="2" placeholder="Contexto previo"></textarea>
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-question">Pregunta del usuario</label>
+                        <textarea class="form-control" id="grok-question" name="pregunta" rows="2" placeholder="Pregunta de ejemplo"></textarea>
+                    </div>
+                    <p class="calculator-hint">Estimación local: aproximadamente 4 caracteres por token. El conteo real de xAI puede variar e incluir tokens de sistema.</p>
+                </div>
+                <div class="calculator-field calculator-cached-field">
+                    <label for="grok-cached-tokens">Tokens de entrada en caché (opcional)</label>
+                    <input class="form-control" id="grok-cached-tokens" name="cachedTokens" type="number" min="0" step="1" value="0">
+                </div>
+                <button class="action-button calculator-example-button" id="grok-load-example" type="button">Cargar ejemplo de 800 y 300</button>
+            </section>
+
+            <section class="calculator-section calculator-usage">
+                <h2>Uso diario</h2>
+                <div class="calculator-count-grid">
+                    <div class="calculator-field">
+                        <label for="grok-active-users">Usuarios activos al día</label>
+                        <input class="form-control" id="grok-active-users" name="activeUsers" type="number" min="0" step="1" value="100">
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-daily-calls">Consultas por usuario al día</label>
+                        <input class="form-control" id="grok-daily-calls" name="dailyCallsPerUser" type="number" min="0" step="0.1" value="5">
+                    </div>
+                </div>
+                <p class="calculator-hint">Usa un promedio por usuario. Por ejemplo, 2,5 consultas al día.</p>
+            </section>
+
+            <details class="calculator-advanced">
+                <summary>Presupuesto y opciones avanzadas</summary>
+                <div class="calculator-count-grid">
+                    <div class="calculator-field">
+                        <label for="grok-budget">Límite de gasto mensual (USD)</label>
+                        <input class="form-control" id="grok-budget" name="budget" type="number" min="0" step="0.01" value="25">
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-user-cap">Tope de consultas por usuario</label>
+                        <input class="form-control" id="grok-user-cap" name="topeConsultasPorUsuario" type="number" min="0" step="1" value="100">
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-cop-rate">Tasa COP por USD</label>
+                        <input class="form-control" id="grok-cop-rate" name="copPerUsd" type="number" min="0.01" step="0.01" value="4000" required>
+                    </div>
+                    <div class="calculator-field">
+                        <label for="grok-real-ticks">Cobro real xAI en ticks (opcional)</label>
+                        <input class="form-control" id="grok-real-ticks" name="costInUsdTicks" type="number" min="0" step="1" placeholder="1 USD = 10.000.000.000 ticks">
+                    </div>
+                </div>
+            </details>
+            <p class="calculator-error" id="grok-calculator-error" role="alert" hidden></p>
+        </form>
+
+        <section class="calculator-result" id="grok-results" aria-live="polite">
+            <div class="calculator-call-cost">
+                <h2>Costo por llamada</h2>
+                <div class="calculator-call-cost-values">
+                    <strong id="grok-call-cost">—</strong>
+                    <span id="grok-call-cost-cop"></span>
+                </div>
+            </div>
+            <div class="calculator-cost-bar" aria-hidden="true">
+                <span id="grok-input-cost-bar"></span>
+                <span id="grok-output-cost-bar"></span>
+            </div>
+            <div class="calculator-cost-legend">
+                <span><i class="calculator-input-dot"></i><span id="grok-input-cost-label">Entrada USD —</span></span>
+                <span><i class="calculator-output-dot"></i><span id="grok-output-cost-label">Salida USD —</span></span>
+            </div>
+            <p class="calculator-formula" id="grok-formula"></p>
+            <p class="calculator-alert" id="grok-budget-alert" role="status" hidden></p>
+            <section class="calculator-daily">
+                <h2>Consumo diario estimado</h2>
+                <p class="calculator-hint" id="grok-daily-summary"></p>
+                <div class="calculator-daily-metrics" id="grok-daily-metrics"></div>
+            </section>
+            <h3 class="calculator-subheading">Escenarios mensuales de referencia</h3>
+            <div class="calculator-table-wrap">
+                <table class="calculator-table">
+                    <thead><tr><th>Consultas</th><th>Costo en USD</th><th>Tope de USD <span id="grok-budget-display">25</span></th></tr></thead>
+                    <tbody id="grok-projections"></tbody>
+                </table>
+            </div>
+            <details class="calculator-more">
+                <summary>Detalles de ventana, latencia y recorte</summary>
+                <p class="calculator-context" id="grok-context"></p>
+                <h3 class="calculator-subheading">Comparativa al recortar</h3>
+                <div class="calculator-table-wrap">
+                    <table class="calculator-table">
+                        <thead><tr><th>Escenario</th><th>Entrada</th><th>Caché</th><th>Salida</th><th>Costo USD</th><th>Ahorro</th></tr></thead>
+                        <tbody id="grok-comparisons"></tbody>
+                    </table>
+                </div>
+                <p class="calculator-hint calculator-latency-note" id="grok-latency-note"></p>
+                <p class="calculator-hint">El streaming muestra la respuesta progresivamente desde el TTFT, pero no reduce por sí solo el tiempo total de generación.</p>
+            </details>
+        </section>
+    </div>
+    <footer class="calculator-footer">
+        <span>Tarifas oficiales consultadas el 17 de diciembre de 2026.</span>
+        <a href="https://docs.x.ai/developers/pricing" target="_blank" rel="noopener noreferrer">Precios xAI</a>
+        <a href="https://docs.x.ai/developers/rest-api-reference/inference/other#tokenize-text" target="_blank" rel="noopener noreferrer">Documentación de tokenización</a>
+    </footer>
 </div>

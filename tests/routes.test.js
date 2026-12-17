@@ -95,7 +95,7 @@ test('El botón del menú lleva a la calculadora independiente', async () => {
     const response = await fetch(base + '/calculadora');
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.match(html, /<h1>Calculadora IA<\/h1>/);
+    assert.match(html, /<h1>Calculadora de <em>tokens y costos<\/em><\/h1>/);
     assert.match(html, /class="[^"]*calculator-standalone/);
     assert.doesNotMatch(html, /<aside class="sidebar"/);
     assert.doesNotMatch(html, /src="\/js\/app\.js"/);

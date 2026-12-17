@@ -59,6 +59,17 @@ test('acepta ticks reales directos o desde respuesta xAI', () => {
     assert.equal(response.actualCost.costUsd, 0.25);
 });
 
+test('usa el conteo del tokenizador cuando se proporciona explícitamente', () => {
+    const report = calcularCostosGrok({
+        model: 'grok-4.7',
+        instrucciones: 'Texto que no debe intervenir en el conteo manual.',
+        inputTokens: 800,
+        maxOutputTokens: 300
+    });
+    assert.equal(report.inputTokens, 800);
+    assert.equal(report.contextTokens, 1_100);
+});
+
 test('rechaza modelos inválidos y solicitudes que exceden la ventana de contexto', () => {
     assert.throws(() => calcularCostosGrok({ model: 'grok-4.2' }), /no soportado/);
     assert.throws(() => calcularCostosGrok({

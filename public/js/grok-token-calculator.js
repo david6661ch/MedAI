@@ -92,6 +92,7 @@ export function calcularCostosGrok({
     instrucciones = '',
     historial = '',
     pregunta = '',
+    inputTokens: inputTokensOverride = null,
     cachedTokens = 0,
     maxOutputTokens = 512,
     tokensPerSecond = 40,
@@ -113,6 +114,9 @@ export function calcularCostosGrok({
     })) {
         validarTokens(name, value);
     }
+    if (inputTokensOverride !== null) {
+        validarTokens('inputTokens', inputTokensOverride);
+    }
     if (!Number.isFinite(tokensPerSecond) || tokensPerSecond <= 0) {
         throw new RangeError('tokensPerSecond debe ser un número positivo.');
     }
@@ -130,7 +134,7 @@ export function calcularCostosGrok({
         validarTokens('topeConsultasPorUsuario', topeConsultasPorUsuario);
     }
 
-    const textInputTokens =
+    const textInputTokens = inputTokensOverride ??
         estimarTokensGrok(instrucciones) +
         estimarTokensGrok(historial) +
         estimarTokensGrok(pregunta);
