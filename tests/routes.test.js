@@ -19,10 +19,16 @@ for (const path of paths) {
         assert.match(html, /<h1[ >]/);
         assert.match(html, /<\/html>/);
         assert.doesNotMatch(html, /\{\{\w+\}\}/);
-        assert.match(html, /Soy una IA, puedo cometer errores/);
-        assert.match(html, /No sustituye el diagnóstico/);
-        assert.match(html, /href="\/soporte"/);
-        if (!['/educacion', '/orientacion'].includes(path)) {
+        if (path === '/calculadora') {
+            assert.match(html, /class="[^"]*calculator-standalone/);
+            assert.doesNotMatch(html, /class="sidebar"/);
+            assert.match(html, /href="\/">Volver a MedAI/);
+        } else {
+            assert.match(html, /Soy una IA, puedo cometer errores/);
+            assert.match(html, /No sustituye el diagnóstico/);
+            assert.match(html, /href="\/soporte"/);
+        }
+        if (!['/educacion', '/orientacion', '/calculadora'].includes(path)) {
             assert.match(html, /aria-current="page"/);
         }
     });
@@ -83,12 +89,17 @@ test('Recursos interactivos y API sin configuración', async () => {
     assert.equal((await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://untrusted.example'},body:JSON.stringify({message:'prueba'})})).status,403);
 });
 
-test('La calculadora de Grok tiene ruta, menú activo y formulario local', async () => {
+test('El botón del menú lleva a la calculadora independiente', async () => {
+    const home = await (await fetch(base + '/')).text();
+    assert.match(home, /href="\/calculadora" class="nav-item[^"]*"[^>]*title="Calculadora IA"/);
     const response = await fetch(base + '/calculadora');
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /<h1>Calculadora IA<\/h1>/);
-    assert.match(html, /href="\/calculadora" class="nav-item[^"]* active" aria-current="page" title="Calculadora IA"/);
+    assert.match(html, /class="[^"]*calculator-standalone/);
+    assert.doesNotMatch(html, /<aside class="sidebar"/);
+    assert.doesNotMatch(html, /src="\/js\/app\.js"/);
+    assert.match(html, /href="\/">Volver a MedAI/);
     assert.match(html, /grok-load-example/);
     assert.match(html, /grok-user-cap/);
     assert.match(html, /grok-cop-rate[^>]*step="0\.01"/);

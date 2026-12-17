@@ -17,6 +17,14 @@ function escapeHtml(value) {
 }
 
 export function renderPage(page, navigation) {
+    if (page.view === 'calculadora') {
+        return fill(readTemplate('calculadora-shell'), {
+            title: escapeHtml(page.label),
+            icons: readTemplate('partials/icons'),
+            content: fill(readTemplate('calculadora'), { notice: '' })
+        });
+    }
+
     const groups = {};
     for (const [group, items] of Object.entries(navigation)) {
         groups[group] = items.map(item => {

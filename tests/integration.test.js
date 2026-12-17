@@ -12,8 +12,15 @@ test('Exportación estática: páginas, enlaces y recursos', async () => {
     for (const file of files) {
         const html = await readFile(new URL(file, root),'utf8');
         assert.doesNotMatch(html, /\{\{\w+\}\}/);
-        assert.match(html, /Soy una IA, puedo cometer errores/);
-        assert.match(html, /<script type="module" src="(?:\.\/|\/MedAI\/)js\/app\.js"/);
+        if (file === 'calculadora.html') {
+            assert.match(html, /class="[^"]*calculator-standalone/);
+            assert.doesNotMatch(html, /<aside class="sidebar"/);
+            assert.match(html, /grok-load-example/);
+            assert.doesNotMatch(html, /js\/app\.js/);
+        } else {
+            assert.match(html, /Soy una IA, puedo cometer errores/);
+            assert.match(html, /<script type="module" src="(?:\.\/|\/MedAI\/)js\/app\.js"/);
+        }
         for(const [,path] of html.matchAll(/(?:href|src)="((?:\.\/|\/MedAI\/)[^"]+)"/g)){
             await access(new URL(path.replace(/^(?:\.\/|\/MedAI\/)/,''),root));
         }

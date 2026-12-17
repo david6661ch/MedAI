@@ -251,6 +251,9 @@ button:focus-visible, a:focus-visible, textarea:focus-visible {
 .nav-item, .quick-card { text-decoration: none; }
 .nav-item:hover, .quick-card:hover { color: var(--text); }
 .inner-panel { justify-content: flex-start; }
+.calculator-standalone { min-height: 100vh; justify-content: flex-start; }
+.calculator-topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; max-width: 1040px; margin: 0 auto 26px; padding-bottom: 14px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+.calculator-topbar .back-link { font-weight: 600; }
 .page-content { width: 100%; max-width: 1040px; margin: 0 auto; }
 .back-link, .text-link { color: var(--accent); text-decoration: none; font-size: 14px; }
 .back-link:hover, .text-link:hover { text-decoration: underline; }
