@@ -9,7 +9,7 @@ before(async () => {
 });
 after(() => new Promise(resolve => server.close(resolve)));
 
-const paths = ['/', '/sintomas', '/bienestar', '/medicamentos', '/prevencion', '/habitos', '/historial', '/favoritos', '/calculadora', '/configuracion', '/ayuda', '/soporte', '/educacion', '/orientacion'];
+const paths = ['/', '/sintomas', '/bienestar', '/medicamentos', '/prevencion', '/habitos', '/historial', '/favoritos', '/calculadora', '/trayecto3', '/configuracion', '/ayuda', '/soporte', '/educacion', '/orientacion'];
 for (const path of paths) {
     test(`GET ${path}`, async () => {
         const response = await fetch(base + path);

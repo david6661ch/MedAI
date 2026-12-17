@@ -13,10 +13,12 @@ services:
       - key: MEDAI_PUBLIC_BACKEND
         value: "true"
       - key: MEDAI_ALLOWED_ORIGINS
-        value: https://david6661ch.github.io
+        value: https://david6661ch.github.io,https://id-preview--9f29c82f-e57c-499c-95c8-4b2e16d8bc29.lovable.app
       - key: MEDAI_DEMO_ACCESS_CODE
         generateValue: true
       - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
         sync: false
       - key: MEDAI_PROVIDER_POLICY_REVIEWED
         sync: false
@@ -28,3 +30,7 @@ services:
         value: true
       - key: MEDAI_MISTRAL_TEXT_APPROVED
         value: "false"
+      - key: MEDAI_OPENROUTER_TEXT_APPROVED
+        value: "false"
+      - key: MEDAI_OPENROUTER_MODEL
+        value: google/gemma-4-26b-a4b-it:free

@@ -9,6 +9,7 @@ const pages = [
     { path: '/historial', view: 'historial', label: 'Historial', icon: 'clock', group: 'secondary' },
     { path: '/favoritos', view: 'favoritos', label: 'Favoritos', icon: 'bookmark', group: 'secondary' },
     { path: '/calculadora', view: 'calculadora', label: 'Calculadora IA', icon: 'clipboard', group: 'secondary' },
+    { path: '/trayecto3', view: 'trayecto3', label: 'Trayecto 3', icon: 'book', group: 'secondary' },
     { path: '/configuracion', view: 'configuracion', label: 'Configuración', icon: 'settings', group: 'utility' },
     { path: '/ayuda', view: 'ayuda', label: 'Ayuda', icon: 'help', group: 'utility' },
     { path: '/soporte', view: 'soporte', label: 'Soporte técnico', icon: 'headset', group: 'utility' },

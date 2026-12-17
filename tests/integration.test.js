@@ -8,7 +8,7 @@ import { POLICY_VERSION } from '../public/js/ethics.js';
 test('Exportación estática: páginas, enlaces y recursos', async () => {
     const root = new URL('../docs/', import.meta.url);
     const files = (await readdir(root)).filter(x => x.endsWith('.html'));
-    assert.equal(files.length, 15);
+    assert.equal(files.length, 16);
     for (const file of files) {
         const html = await readFile(new URL(file, root),'utf8');
         assert.doesNotMatch(html, /\{\{\w+\}\}/);

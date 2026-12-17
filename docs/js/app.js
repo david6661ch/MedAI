@@ -537,9 +537,11 @@ function reviseUI() {
                 show('Comprobando disponibilidad de agentes…');
                 const response=await fetchWithTimeout(apiBase()+'/api/status',{cache:'no-store'},25000);
                 if(response.ok){
-                    const config=await response.json(),providers=Array.isArray(config.agentProviders)?config.agentProviders.filter(x=>['Groq','Mistral'].includes(x)):[];
+                    const config=await response.json(),providers=Array.isArray(config.agentProviders)?config.agentProviders.filter(x=>['Groq','Mistral','OpenRouter'].includes(x)):[];
                     if(config.accessRequired&&!config.accessConfigured)show('Servidor en línea: falta configurar el acceso privado. Se usará orientación local.');
-                    if(config.chatMode==='agents'&&providers.length&&confirm('¿Autorizar el envío de esta consulta ficticia, sin datos identificables, a '+providers.join(' y ')+' para selección y verificación de evidencia? Revisa el texto antes de aceptar. Si rechazas, se responderá localmente.')){
+                    const models=Array.isArray(config.agentModels)?config.agentModels.filter(x=>providers.includes(x.provider)&&typeof x.model==='string'):[];
+                    const targets=models.length?models.map(x=>x.provider+' ('+x.model+')').join(', '):providers.join(' y ');
+                    if(config.chatMode==='agents'&&providers.length&&confirm('¿Autorizar el envío de esta consulta ficticia, sin datos identificables, a '+targets+' para selección y verificación de evidencia? Revisa el texto antes de aceptar. Si rechazas, se responderá localmente.')){
                         show('Agentes buscando y verificando evidencia…');
                         const remote=await api('chat',{message:question},'application/json',{agents:true,agentProviders:providers});
                         if(remote&&typeof remote.text==='string'&&Array.isArray(remote.sources)&&typeof remote.disclosure==='string')result=remote;

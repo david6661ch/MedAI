@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {agentModels,consentedModels,retryDelay,createRouter} from '../services/agentRouter.js';
+import {agentModels,consentedModels,retryDelay,createRouter,OPENROUTER_MODEL} from '../services/agentRouter.js';
 import {agentGuidance} from '../agents/orchestrator.js';
 const env={MEDAI_PROVIDER_POLICY_REVIEWED:'true',MEDAI_AGENT_MODE_APPROVED:'true',MEDAI_GROQ_TEXT_APPROVED:'true',GROQ_API_KEY:'fake'};
 const consent={agents:true,agentProviders:['Groq']};
@@ -8,6 +8,28 @@ test('Agentes requieren aprobación y excluyen GPT y Claude',()=>{
     assert.equal(agentModels({...env,MEDAI_AGENT_MODE_APPROVED:'false'}).length,0);
     assert.ok(agentModels(env).every(x=>!/gpt|claude/i.test(x.model)));
     assert.equal(consentedModels({agents:true,agentProviders:['Mistral']},env).length,0);
+});
+test('OpenRouter requiere clave, aprobación y modelo permitido',()=>{
+    const openrouter={...env,OPENROUTER_API_KEY:'fake',MEDAI_OPENROUTER_TEXT_APPROVED:'true'};
+    assert.equal(agentModels(openrouter).find(x=>x.provider==='OpenRouter')?.model,OPENROUTER_MODEL);
+    assert.equal(agentModels({...openrouter,MEDAI_OPENROUTER_TEXT_APPROVED:'false'}).some(x=>x.provider==='OpenRouter'),false);
+    assert.equal(agentModels({...openrouter,OPENROUTER_API_KEY:''}).some(x=>x.provider==='OpenRouter'),false);
+    assert.equal(agentModels({...openrouter,MEDAI_OPENROUTER_MODEL:'unknown/model'}).some(x=>x.provider==='OpenRouter'),false);
+    assert.equal(consentedModels({agents:true,agentProviders:['OpenRouter']},openrouter).some(x=>x.provider==='OpenRouter'),true);
+});
+test('OpenRouter solo recibe JSON y exige endpoints sin recolección ni retención',async()=>{
+    const openrouter={...env,OPENROUTER_API_KEY:'fake',MEDAI_OPENROUTER_TEXT_APPROVED:'true'};
+    const model=agentModels(openrouter).find(x=>x.provider==='OpenRouter');
+    let request;
+    const route=createRouter([model],{env:openrouter,fetcher:async(url,options)=>{
+        request={url,options};
+        return new Response(JSON.stringify({choices:[{message:{content:'{"approved":true}'}}]}));
+    }});
+    assert.deepEqual((await route('system',{question:'ficticia'})).value,{approved:true});
+    assert.equal(request.url,'https://openrouter.ai/api/v1/chat/completions');
+    const body=JSON.parse(request.options.body);
+    assert.equal(body.model,OPENROUTER_MODEL);
+    assert.deepEqual(body.provider,{data_collection:'deny',zdr:true,require_parameters:true});
 });
 test('Dos agentes seleccionan y verifican fuentes de catálogo',async()=>{
     let calls=0;
