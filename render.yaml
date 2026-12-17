@@ -13,7 +13,7 @@ services:
       - key: MEDAI_PUBLIC_BACKEND
         value: "true"
       - key: MEDAI_ALLOWED_ORIGINS
-        value: https://david6661ch.github.io,https://id-preview--9f29c82f-e57c-499c-95c8-4b2e16d8bc29.lovable.app
+        value: https://david6661ch.github.io,https://id-preview--9f29c82f-e57c-499c-95c8-4b2e16d8bc29.lovable.app,https://med-muse-cost-guide.lovable.app
       - key: MEDAI_DEMO_ACCESS_CODE
         generateValue: true
       - key: GROQ_API_KEY
